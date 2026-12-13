@@ -5,6 +5,9 @@ package database
 
 import (
 	"errors"
+	"log"
+	"os"
+	"time"
 
 	"product-gallery/conf"
 	"product-gallery/models"
@@ -12,6 +15,7 @@ import (
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 /**
@@ -21,7 +25,15 @@ import (
  */
 func Connect(config conf.Config) (*gorm.DB, error) {
 	// GORM receives a DSN from conf so credentials stay outside controllers.
-	db, err := gorm.Open(mysql.Open(config.Database.DSN()), &gorm.Config{})
+	options := &gorm.Config{}
+	if config.App.IsProduction() {
+		options.Logger = logger.New(log.New(os.Stderr, "", log.LstdFlags), logger.Config{
+			SlowThreshold:        time.Second,
+			LogLevel:             logger.Warn,
+			ParameterizedQueries: true,
+		})
+	}
+	db, err := gorm.Open(mysql.Open(config.Database.DSN()), options)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +50,7 @@ func Connect(config conf.Config) (*gorm.DB, error) {
 	); err != nil {
 		return nil, err
 	}
-	if err := seedDefaults(db, config.SuperAdmin); err != nil {
+	if err := seedDefaults(db, config.SuperAdmin, config.App.IsProduction()); err != nil {
 		return nil, err
 	}
 	return db, nil
@@ -48,9 +60,10 @@ func Connect(config conf.Config) (*gorm.DB, error) {
  * seedDefaults 只在缺少初始记录时建立超级管理员和全局聊天配置。
  * @param db 已迁移的项目数据库。
  * @param superAdmin 初始管理员账号与密码。已有管理员保留原配置。
+ * @param production 是否拒绝使用已知开发密码的已有管理员。
  * @returns 初始化写入错误，记录已存在或初始化成功时返回 nil。
  */
-func seedDefaults(db *gorm.DB, superAdmin conf.SuperAdminConfig) error {
+func seedDefaults(db *gorm.DB, superAdmin conf.SuperAdminConfig, production bool) error {
 	var admin models.Admin
 	err := db.Where("role = ?", "super_admin").First(&admin).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -69,6 +82,8 @@ func seedDefaults(db *gorm.DB, superAdmin conf.SuperAdminConfig) error {
 		}
 	} else if err != nil {
 		return err
+	} else if production && admin.Password == conf.DefaultAdminPassword {
+		return errors.New("已有超级管理员仍使用开发密码，请在切换到生产环境前更换密码")
 	}
 
 	var setting models.SystemSetting

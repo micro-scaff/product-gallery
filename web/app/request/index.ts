@@ -43,16 +43,25 @@ export class RequestError extends Error {
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:18080";
+const staticPathBase = "http://local.invalid";
 
 /**
  * 将服务端返回的静态路径解析成浏览器可加载的资源地址。
  * @param value 接口返回的绝对地址或以 /static/ 开头的路径。
- * @returns 可用于媒体展示的 HTTP(S) 地址，空值或无效地址时返回 undefined。
+ * @returns 可用于媒体展示的 HTTP(S) 地址或同源静态路径，输入无效时返回 undefined。
  */
 export function publicAssetUrl(value?: string): string | undefined {
   if (!value) return undefined;
   try {
-    const url = value.startsWith("/static/") ? new URL(value, API_BASE) : new URL(value);
+    if (value.startsWith("/static/")) {
+      const base = API_BASE || staticPathBase;
+      const url = new URL(value, base);
+      if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.pathname.startsWith("/static/") || /%2f|%5c/i.test(url.pathname)) {
+        return undefined;
+      }
+      return API_BASE ? url.href : `${url.pathname}${url.search}${url.hash}`;
+    }
+    const url = new URL(value);
     return url.protocol === "http:" || url.protocol === "https:" ? url.href : undefined;
   } catch {
     return undefined;

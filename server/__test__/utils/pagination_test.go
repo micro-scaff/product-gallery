@@ -4,8 +4,10 @@
 package utils_test
 
 import (
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"product-gallery/utils"
@@ -31,6 +33,8 @@ func TestPagination(t *testing.T) {
 		{name: "超出每页条数上限", query: "?page=4&page_size=101", page: 4, pageSize: 100, offset: 300},
 		{name: "无效页码", query: "?page=invalid&page_size=8", page: 1, pageSize: 8},
 		{name: "页码与每页条数越过下限", query: "?page=0&page_size=0", page: 1, pageSize: 20},
+		{name: "最大整数页码", query: "?page=" + strconv.Itoa(math.MaxInt), page: math.MaxInt, pageSize: 20, offset: math.MaxInt},
+		{name: "超出整数上限的页码", query: "?page=" + strconv.Itoa(math.MaxInt) + "0", page: math.MaxInt, pageSize: 20, offset: math.MaxInt},
 	}
 
 	for _, testCase := range testCases {

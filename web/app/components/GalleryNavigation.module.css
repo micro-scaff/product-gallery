@@ -25,8 +25,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: min(100% - 64px, 1280px);
-  min-height: 76px;
+  width: min(100% - clamp(2rem, 8vw, 8rem), 78rem);
+  min-height: 68px;
   margin-inline: auto;
   gap: 12px 24px;
 }
@@ -41,36 +41,46 @@
 
 .brand {
   min-height: 44px;
-  font-size: 19px;
-  font-weight: 750;
-  letter-spacing: -0.035em;
+  font-family: var(--font-mono);
+  font-size: clamp(0.9375rem, 2vw, 1.125rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
   color: var(--foreground);
   gap: 11px;
 }
 
 .mark {
   display: grid;
-  border-radius: 8px;
-  background: var(--foreground);
-  width: 34px;
-  height: 34px;
-  font-size: 17px;
-  color: var(--surface);
+  flex: none;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  width: 36px;
+  height: 36px;
+  font-size: 21px;
+  color: var(--accent);
   place-items: center;
 }
 
 .nav {
-  gap: clamp(10px, 2.5vw, 34px);
+  gap: clamp(8px, 2vw, 18px);
 }
 
 .navLink,
 .account {
+  border: 1px solid transparent;
+  border-radius: 6px;
   min-height: 44px;
   font-size: 14px;
   font-weight: 650;
   white-space: nowrap;
   color: var(--muted);
   gap: 7px;
+  padding-inline: 10px;
+}
+
+.navLink[aria-current="page"] {
+  background: var(--accent-soft);
 }
 
 .navLink[aria-current="page"],
@@ -80,10 +90,9 @@
 }
 
 .account {
-  padding-inline: 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border-color: var(--control-line);
   color: var(--foreground);
+  padding-inline: 12px;
 }
 
 .account[aria-current="page"] {
@@ -107,6 +116,10 @@
 @media (width <= 440px) {
   .nav {
     width: 100%;
+  }
+
+  .bar[data-public-only] .nav {
+    width: auto;
   }
 
   .account {

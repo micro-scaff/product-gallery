@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"os"
 
 	"product-gallery/conf"
@@ -34,6 +35,12 @@ func main() {
 	// Load local configuration first so database, uploads and Flow Talk settings
 	// are available before controllers are constructed.
 	config := conf.Load()
+	if err := config.ValidateStartup(); err != nil {
+		log.Fatal(err)
+	}
+	if config.App.IsProduction() {
+		gin.SetMode(gin.ReleaseMode)
+	}
 
 	db, err := database.Connect(config)
 	if err != nil {
@@ -65,7 +72,7 @@ func main() {
 	// easy to compare with IMPLEMENTATION.md.
 	routers.Register(r, app)
 
-	if err := r.Run(":" + config.App.Port); err != nil {
+	if err := r.Run(net.JoinHostPort(config.App.Host, config.App.Port)); err != nil {
 		log.Fatal("start server failed: ", err)
 	}
 }

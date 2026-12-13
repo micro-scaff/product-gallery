@@ -56,7 +56,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 it("同一浏览器的展厅和管理请求使用各自的 Bearer 凭证", async () => {
   const fetcher = mockRequest();
@@ -105,4 +108,18 @@ it("只解析 HTTP 静态资源地址", () => {
   expect(publicAssetUrl("/static/avatar/file.webp")).toMatch(/^https?:\/\/[^/]+\/static\/avatar\/file\.webp$/);
   expect(publicAssetUrl("https://assets.invalid/cover.webp")).toBe("https://assets.invalid/cover.webp");
   expect(publicAssetUrl("data:text/html,invalid")).toBeUndefined();
+});
+
+it("同源部署保留静态路径并拒绝脱离静态目录的地址", async () => {
+  vi.resetModules();
+  vi.stubEnv("NEXT_PUBLIC_API_BASE", "");
+  const sameOrigin = await import("@/app/request");
+  const fetcher = mockRequest();
+
+  await sameOrigin.request("/api/admin/products");
+  expect(fetcher.mock.calls[0][0]).toBe("/api/admin/products");
+  expect(sameOrigin.publicAssetUrl("/static/cover/%E9%99%B6%E5%99%A8.webp")).toBe("/static/cover/%E9%99%B6%E5%99%A8.webp");
+  expect(sameOrigin.publicAssetUrl("/static/%2e%2e/api/private")).toBeUndefined();
+  expect(sameOrigin.publicAssetUrl("/static/cover/%2fapi/private")).toBeUndefined();
+  expect(sameOrigin.publicAssetUrl(String.raw`/static/cover/..\..\api\private`)).toBeUndefined();
 });

@@ -2,6 +2,7 @@
 
 .page {
   flex: 1;
+  background: radial-gradient(ellipse at 12% 20%, var(--accent-soft), transparent 48%);
 }
 
 .login,
@@ -14,34 +15,39 @@
 .login {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: clamp(36px, 8vw, 108px);
 }
 
 .intro {
+  padding-block-start: clamp(1.25rem, 5vw, 4.5rem);
   max-width: 34rem;
 }
 
-.brandMark {
-  display: inline-block;
-  margin-bottom: 20px;
-  font-size: 16px;
-  font-weight: 750;
-  color: var(--accent-dark);
+.intro::before {
+  content: "";
+  display: block;
+  margin-bottom: 1.25rem;
+  border-radius: 2px;
+  box-shadow: 0 0 1rem var(--accent-soft);
+  background: var(--accent);
+  width: 2.75rem;
+  height: 3px;
 }
 
 .intro h1,
 .profile h1 {
   margin: 0 0 12px;
-  line-height: 1.12;
-  font-size: clamp(38px, 6vw, 68px);
-  font-weight: 780;
+  line-height: 1.1;
+  font-size: clamp(2rem, 5vw, 3.8rem);
+  font-weight: 720;
   color: var(--foreground);
   text-wrap: balance;
 }
 
 .intro p,
 .section p {
+  max-width: 34ch;
   line-height: 1.65;
   font-size: 16px;
   color: var(--muted);
@@ -61,13 +67,22 @@
   color: var(--accent-dark);
 }
 
+.back:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
 .panel,
 .section {
   padding: clamp(22px, 4vw, 39px);
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--surface);
+  background: linear-gradient(145deg, var(--surface-muted), var(--surface) 64%);
   min-width: 0;
+}
+
+.panel {
+  border-top-color: var(--control-line);
 }
 
 .panel h2,
@@ -112,6 +127,8 @@
   justify-content: space-between;
   gap: 10px 20px;
   margin-bottom: 25px;
+  padding-block-end: 1rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .profileHeader h1 {
@@ -167,7 +184,7 @@
     gap: 20px;
   }
 
-  .brandMark {
-    margin-bottom: 10px;
+  .intro {
+    padding-block-start: 0;
   }
 }

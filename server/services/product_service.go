@@ -49,16 +49,17 @@ func NewProductService(db *gorm.DB) *ProductService {
 }
 
 /**
- * List 查询可见商品并支持管理列表筛选。
+ * List 查询可见商品，并按受众应用状态筛选或价格排序。
  * @param admin 是否使用后台可见性。
  * @param ownerID 普通管理员的业务 ID，超级管理员传空。
  * @param keyword 搜索标题、简介或商品 ID 的关键词。
  * @param status 后台商品状态筛选项。
+ * @param sort 公开商品价格排序，可选 price_asc 或 price_desc，其他值使用默认顺序。
  * @param pageSize 每页记录数。
  * @param offset 跳过的记录数。
  * @returns 商品、分页总条数及查询错误。
  */
-func (s *ProductService) List(admin bool, ownerID string, keyword string, status string, pageSize int, offset int) ([]models.Product, int64, error) {
+func (s *ProductService) List(admin bool, ownerID string, keyword string, status string, sort string, pageSize int, offset int) ([]models.Product, int64, error) {
 	products := make([]models.Product, 0)
 	var total int64
 	query := productScope(s.db.Model(&models.Product{}), admin, ownerID)
@@ -71,6 +72,17 @@ func (s *ProductService) List(admin bool, ownerID string, keyword string, status
 	}
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
+	}
+	if int64(offset) >= total {
+		return products, total, nil
+	}
+	if !admin {
+		switch sort {
+		case "price_asc":
+			query = query.Order("price IS NULL ASC, price ASC")
+		case "price_desc":
+			query = query.Order("price IS NULL ASC, price DESC")
+		}
 	}
 	err := query.Order("updated_at desc, id asc").Limit(pageSize).Offset(offset).Find(&products).Error
 	return products, total, err
@@ -236,7 +248,7 @@ func (s *ProductService) change(id string, ownerID string, modify func(*models.P
 }
 
 /**
- * productScope 根据客户端和商品归属收敛可见记录。
+ * productScope 根据客户端和商品归属收敛可见记录，公开查询排除任何带删除时间的商品。
  * @param query 当前查询。
  * @param admin 是否使用后台视图。
  * @param ownerID 若非空则将查询限制到该负责人的记录。
@@ -244,7 +256,7 @@ func (s *ProductService) change(id string, ownerID string, modify func(*models.P
  */
 func productScope(query *gorm.DB, admin bool, ownerID string) *gorm.DB {
 	if !admin {
-		return query.Where("status = ?", "published")
+		return query.Where("status = ?", "published").Where("deleted_at IS NULL")
 	}
 	query = query.Where("status <> ?", "deleted")
 	if ownerID != "" {

@@ -13,6 +13,7 @@ type MarkdownEditorProps = {
 type MarkdownPreviewProps = {
   source?: string;
   height?: string;
+  appearance?: "light" | "dark";
 };
 
 // 编辑器依赖浏览器 API，只在客户端加载。
@@ -43,14 +44,14 @@ export function MarkdownEditorField({ value = "", height = "320px", onChange }: 
 
 /**
  * 以一致的规则展示已发布或编辑中的商品详情。
- * @param props Markdown 源文本与可选区域高度。
+ * @param props Markdown 源文本、可选区域高度和颜色模式，默认使用浅色。
  * @returns 过滤原始 HTML 后的 Markdown 预览区域。
  */
-export function MarkdownPreviewBox({ source = "", height }: MarkdownPreviewProps) {
+export function MarkdownPreviewBox({ source = "", height, appearance = "light" }: MarkdownPreviewProps) {
   return (
     <div
       className="markdown-preview-wrap"
-      data-color-mode="light"
+      data-color-mode={appearance}
       style={{ height }}>
       <MarkdownPreview
         source={source || "暂无 Markdown 内容"}

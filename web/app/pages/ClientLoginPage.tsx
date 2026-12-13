@@ -89,7 +89,6 @@ export default function ClientLoginPage({ returnTo }: { returnTo: string }) {
         id="main-content"
         tabIndex={-1}>
         <div className={styles.intro}>
-          <span className={styles.brandMark}>Product Gallery</span>
           <h1>登录展厅账户</h1>
           <p>登录后可继续已有的商品咨询，也可以更新自己的账户资料。</p>
           <Link
@@ -100,8 +99,8 @@ export default function ClientLoginPage({ returnTo }: { returnTo: string }) {
         </div>
         <section
           className={styles.panel}
-          aria-label="手机号登录">
-          <h2>手机号登录</h2>
+          aria-labelledby="account-login-title">
+          <h2 id="account-login-title">手机号登录</h2>
           <Form<LoginFields>
             form={form}
             layout="vertical"

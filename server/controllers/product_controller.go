@@ -4,13 +4,16 @@
 package controllers
 
 import (
+	"errors"
+	"log"
 	"net/http"
-	"product-gallery/models"
 
+	"product-gallery/models"
 	"product-gallery/services"
 	"product-gallery/utils"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type ProductController struct {
@@ -32,21 +35,30 @@ func (ctl *ProductController) AdminList(c *gin.Context) {
 	ctl.list(c, true)
 }
 
-// ClientList only exposes published products to visitors and C-end users.
+/**
+ * ClientList 返回游客和 C 端用户可查看的已上架商品分页。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *ProductController) ClientList(c *gin.Context) {
 	ctl.list(c, false)
 }
 
 /**
- * list 根据路由受众和当前负责人查询商品分页。
+ * list 根据当前受众、搜索条件和排序查询商品分页。
  * @param c 当前 Gin 请求上下文。
  * @param admin 是否使用后台商品视图。
  */
 func (ctl *ProductController) list(c *gin.Context, admin bool) {
 	page, pageSize, offset := utils.Pagination(c)
-	items, total, err := ctl.app.Products.List(admin, adminOwnership(c), c.Query("keyword"), c.Query("status"), pageSize, offset)
+	items, total, err := ctl.app.Products.List(admin, adminOwnership(c), c.Query("keyword"), c.Query("status"), c.Query("sort"), pageSize, offset)
 	if err != nil {
-		utils.Fail(c, http.StatusInternalServerError, "PRODUCT_LIST_FAILED", err.Error())
+		message := "暂时无法加载商品列表"
+		if admin {
+			message = err.Error()
+		} else {
+			log.Printf("公开商品列表查询失败 request_id=%s: %v", c.GetString("request_id"), err)
+		}
+		utils.Fail(c, http.StatusInternalServerError, "PRODUCT_LIST_FAILED", message)
 		return
 	}
 	utils.OK(c, utils.Page{Items: items, Total: total, Page: page, PageSize: pageSize})
@@ -57,19 +69,27 @@ func (ctl *ProductController) AdminDetail(c *gin.Context) {
 	ctl.detail(c, true)
 }
 
-// ClientDetail hides drafts, offline products and deleted products.
+/**
+ * ClientDetail 返回已上架商品的公开详情。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *ProductController) ClientDetail(c *gin.Context) {
 	ctl.detail(c, false)
 }
 
 /**
- * detail 查询可见商品，对公开页面附加实际咨询可用状态。
+ * detail 查询可见商品，对公开页面附加咨询状态并区分记录不存在与查询故障。
  * @param c 当前 Gin 请求上下文。
  * @param admin 是否使用后台商品视图。
  */
 func (ctl *ProductController) detail(c *gin.Context, admin bool) {
 	product, err := ctl.app.Products.Find(c.Param("id"), admin, adminOwnership(c))
 	if err != nil {
+		if !admin && !errors.Is(err, gorm.ErrRecordNotFound) {
+			log.Printf("公开商品详情查询失败 request_id=%s: %v", c.GetString("request_id"), err)
+			utils.Fail(c, http.StatusInternalServerError, "PRODUCT_DETAIL_FAILED", "暂时无法加载商品详情")
+			return
+		}
 		utils.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "商品不存在或已下架")
 		return
 	}

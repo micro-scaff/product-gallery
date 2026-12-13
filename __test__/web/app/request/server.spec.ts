@@ -3,6 +3,7 @@ import { serverRequest, serverRequestResult } from "@/app/request/server";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 it("返回业务封装中的数据，首屏请求不缓存并设置超时", async () => {
@@ -36,4 +37,15 @@ it("后端暂时不可达时不把结果标记成商品不存在", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
 
   await expect(serverRequestResult("/api/client/products/example")).resolves.toEqual({ ok: false, status: 0 });
+});
+
+it("生产首屏使用运行时私有来源，浏览器 API 配置无需暴露内部地址", async () => {
+  const fetchStub = vi.fn().mockResolvedValue(Response.json({ data: {} }));
+  vi.stubEnv("NEXT_PUBLIC_API_BASE", "");
+  vi.stubEnv("PRODUCT_GALLERY_API_BASE", "http://gallery-api.invalid:18080/");
+  vi.stubGlobal("fetch", fetchStub);
+
+  await serverRequestResult("/api/client/products");
+
+  expect(fetchStub).toHaveBeenCalledWith("http://gallery-api.invalid:18080/api/client/products", expect.any(Object));
 });

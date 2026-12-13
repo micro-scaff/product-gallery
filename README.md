@@ -15,6 +15,10 @@ Product Gallery 是一个商品展示与咨询系统，包含管理后台、C �
 - [测试与验收指南](docs/testing/README.md)提供 Web、Server 和跨端验证入口。
 - [项目 Agent](agent-harness/README.md)提供角色、开发流程和维护入口。工单、实际验收证据与任务日志由[任务记录流程](agent-harness/workflows/logging.md)维护在本地 `log/runs/`，[可复用记录](log/reference/README.md)随项目共享。
 
+## 生产发布
+
+运行 `bash deploy/package.sh /tmp/product-gallery-release.tar.gz` 生成独立的 Web 和 Go 发布包。公网提供只读商品展厅，运营人员通过私网入口管理商品。构建、MySQL、TLS、启动与回滚步骤见[生产打包与启动](deploy/README.md)。
+
 ## 首期技术要求
 
 - 后端使用 Go + Gin，参考 `demo-gin-mvc-verification-code` 的轻量 MVC 结构。

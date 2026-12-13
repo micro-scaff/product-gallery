@@ -3,7 +3,7 @@
 /**
  * 为展厅页面提供一致的本地导航和登录入口。
  */
-import { AppstoreOutlined, ExportOutlined, UserOutlined } from "@ant-design/icons";
+import { CodeSandboxOutlined, ExportOutlined, UserOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -30,10 +30,11 @@ function isSignedInOnServer(): boolean {
 }
 
 /**
- * 渲染商品公开页面的展厅导航并登记首次访问设备。
- * @returns 含展厅、账户及管理后台入口的页眉。
+ * 渲染展厅导航。在允许账户访问的环境登记首次访问设备。
+ * @param props 当前入口是否使用公开只读模式。
+ * @returns 与当前访问模式匹配的页眉。
  */
-export function GalleryNavigation() {
+export function GalleryNavigation({ publicOnly = false }: { publicOnly?: boolean }) {
   const pathname = usePathname();
   const signedIn = useSyncExternalStore(subscribeClientSession, isSignedIn, isSignedInOnServer);
   const catalogActive = pathname === "/" || pathname.startsWith("/products");
@@ -41,12 +42,14 @@ export function GalleryNavigation() {
   const accountHref = signedIn ? "/profile" : "/login";
 
   useEffect(() => {
+    if (publicOnly) return;
+
     visitorRegistration ??= getVisitorDeviceId()
       .then(clientAuthApi.registerVisitor)
       .catch(() => {
         visitorRegistration = undefined;
       });
-  }, []);
+  }, [publicOnly]);
 
   return (
     <header className={styles.header}>
@@ -55,7 +58,9 @@ export function GalleryNavigation() {
         href="#main-content">
         跳到主要内容
       </a>
-      <div className={styles.bar}>
+      <div
+        className={styles.bar}
+        data-public-only={publicOnly || undefined}>
         <Link
           className={styles.brand}
           href="/"
@@ -63,7 +68,7 @@ export function GalleryNavigation() {
           <span
             className={styles.mark}
             aria-hidden="true">
-            <AppstoreOutlined />
+            <CodeSandboxOutlined />
           </span>
           <span>Product Gallery</span>
         </Link>
@@ -76,18 +81,22 @@ export function GalleryNavigation() {
             aria-current={catalogActive ? "page" : undefined}>
             商品展厅
           </Link>
-          <Link
-            className={styles.navLink}
-            href="/admin">
-            管理后台 <ExportOutlined aria-hidden="true" />
-          </Link>
-          <Link
-            className={styles.account}
-            href={accountHref}
-            aria-current={accountActive ? "page" : undefined}>
-            <UserOutlined aria-hidden="true" />
-            {signedIn ? "个人中心" : "登录"}
-          </Link>
+          {!publicOnly && (
+            <>
+              <Link
+                className={styles.navLink}
+                href="/admin">
+                管理后台 <ExportOutlined aria-hidden="true" />
+              </Link>
+              <Link
+                className={styles.account}
+                href={accountHref}
+                aria-current={accountActive ? "page" : undefined}>
+                <UserOutlined aria-hidden="true" />
+                {signedIn ? "个人中心" : "登录"}
+              </Link>
+            </>
+          )}
         </nav>
       </div>
     </header>

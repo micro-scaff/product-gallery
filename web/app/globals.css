@@ -38,6 +38,30 @@ body {
   background: var(--background);
 }
 
+/* 科技展厅及通过门户渲染的咨询区域共享语义色值。 */
+.app-shell.gallery-interface,
+.gallery-overlay {
+  --background: #0b1220;
+  --foreground: #edf6ff;
+  --muted: #a2b3c9;
+  --line: #273954;
+  --control-line: #6081a1;
+  --accent: #63dcff;
+  --accent-dark: #a8efff;
+  --accent-soft: #153445;
+  --accent-ink: #071321;
+  --surface: #101b2d;
+  --surface-muted: #15243a;
+  --gallery-grid-line: rgb(100 159 205 / 7%);
+
+  color-scheme: dark;
+}
+
+.app-shell.gallery-interface {
+  background: radial-gradient(ellipse 68rem 42rem at 63% 0%, #12253d 0%, transparent 85%), var(--background);
+  color: var(--foreground);
+}
+
 a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent-dark);

@@ -5,16 +5,17 @@ package conf
 
 import (
 	"bufio"
+	"errors"
 	"os"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
-// Config keeps the local development settings in one place.
-//
-// The project intentionally starts with explicit local values because the
-// first implementation target is a developer machine. When deployment becomes
-// concrete, this struct can be filled from environment variables or a config
-// file without changing controllers or services.
+// DefaultAdminPassword 是本地开发库的初始密码。
+const DefaultAdminPassword = "product-gallery"
+
+// Config 汇集服务、本地数据库、管理员和 Flow Talk 的配置。
 type Config struct {
 	App        AppConfig
 	Database   DatabaseConfig
@@ -22,9 +23,11 @@ type Config struct {
 	FlowTalk   FlowTalkConfig
 }
 
-// AppConfig controls the HTTP server.
+// AppConfig 记录当前环境和 HTTP 监听地址。
 type AppConfig struct {
-	Port string
+	Environment string
+	Host        string
+	Port        string
 }
 
 // DatabaseConfig describes the local MySQL connection.
@@ -62,10 +65,17 @@ func Load() Config {
 	}
 	adminPassword, hasAdminPassword := os.LookupEnv("PRODUCT_GALLERY_ADMIN_PASSWORD")
 	if !hasAdminPassword {
-		adminPassword = firstNonEmpty(fileValues["super_admin.password"], "product-gallery")
+		adminPassword = firstNonEmpty(fileValues["super_admin.password"], DefaultAdminPassword)
+	}
+	environment := firstNonEmpty(os.Getenv("PRODUCT_GALLERY_ENV"), "development")
+	host := firstNonEmpty(os.Getenv("APP_HOST"), fileValues["app.host"])
+	if environment == "production" {
+		host = firstNonEmpty(host, "127.0.0.1")
 	}
 	config := Config{
 		App: AppConfig{
+			Environment: environment,
+			Host:        host,
 			// 8080 is reserved by the local flow-talk-server. Product Gallery
 			// uses 18080 by default so both services can run together during
 			// local integration testing. APP_PORT remains available when a
@@ -92,6 +102,49 @@ func Load() Config {
 	return config
 }
 
+/**
+ * IsProduction 判断业务进程是否启用了生产配置。
+ * @returns 生产模式返回 true。
+ */
+func (c AppConfig) IsProduction() bool {
+	return c.Environment == "production"
+}
+
+/**
+ * ValidateStartup 核对生产进程的监听地址和初始账号配置。
+ * @returns 生产配置缺少必要值或仍使用开发默认值时返回错误。
+ */
+func (c Config) ValidateStartup() error {
+	if c.App.Environment == "development" {
+		return nil
+	}
+	if !c.App.IsProduction() {
+		return errors.New("PRODUCT_GALLERY_ENV 必须为 development 或 production")
+	}
+	if c.App.Host != "127.0.0.1" && c.App.Host != "::1" {
+		return errors.New("生产业务 API 必须通过 APP_HOST 监听回环地址")
+	}
+	port, err := strconv.ParseUint(c.App.Port, 10, 16)
+	if err != nil || port == 0 {
+		return errors.New("APP_PORT 必须为 1 至 65535 的整数")
+	}
+	username := strings.TrimSpace(c.Database.Username)
+	if username == "" || strings.EqualFold(username, "root") || strings.TrimSpace(c.Database.Password) == "" {
+		return errors.New("生产环境必须通过 PRODUCT_GALLERY_DB_USER 和 PRODUCT_GALLERY_DB_PASSWORD 配置专用 MySQL 账号")
+	}
+	password := strings.TrimSpace(c.SuperAdmin.Password)
+	if password == DefaultAdminPassword || utf8.RuneCountInString(password) < 16 {
+		return errors.New("生产环境必须通过 PRODUCT_GALLERY_ADMIN_PASSWORD 设置至少 16 个字符的初始管理员密码")
+	}
+	return nil
+}
+
+/**
+ * firstNonEmpty 在主值为空时取备用值。
+ * @param value 优先选用的配置项。
+ * @param fallback 本项缺失时的备用值。
+ * @returns 配置项的实际值。
+ */
 func firstNonEmpty(value string, fallback string) string {
 	if value != "" {
 		return value
@@ -99,9 +152,11 @@ func firstNonEmpty(value string, fallback string) string {
 	return fallback
 }
 
-// readAppINI is a tiny INI reader for the current local-only configuration.
-// It supports the simple "[section] key = value" format used by conf/app.ini
-// and deliberately ignores malformed lines so local comments do not break boot.
+/**
+ * readAppINI 读取简单的 INI 分组和键值，跳过注释和无效行。
+ * @param path 应用 INI 文件路径。
+ * @returns 以分组名和键名组合索引的配置值，文件缺失时返回空映射。
+ */
 func readAppINI(path string) map[string]string {
 	values := make(map[string]string)
 	file, err := os.Open(path)
@@ -136,7 +191,10 @@ func readAppINI(path string) map[string]string {
 	return values
 }
 
-// DSN builds a MySQL DSN for GORM.
+/**
+ * DSN 构造供 GORM 使用的 MySQL 连接字符串。
+ * @returns 包含连接参数和字符集配置的 DSN。
+ */
 func (c DatabaseConfig) DSN() string {
 	return c.Username + ":" + c.Password + "@tcp(" + c.Host + ":" + c.Port + ")/" + c.Database + "?charset=utf8mb4&parseTime=True&loc=Local"
 }

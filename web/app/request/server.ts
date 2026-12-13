@@ -8,7 +8,6 @@ type ServerEnvelope<T> = {
   };
 };
 
-const SERVER_API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:18080";
 const serverTimeoutMs = 5000;
 
 /**
@@ -34,8 +33,9 @@ type ServerResult<T> = { data: T; ok: true } | { status: number; ok: false };
  * @returns 成功数据或失败状态。请求超时和网络故障使用状态 0。
  */
 export async function serverRequestResult<T>(path: string): Promise<ServerResult<T>> {
+  const apiBase = process.env.PRODUCT_GALLERY_API_BASE || process.env.NEXT_PUBLIC_API_BASE || "http://localhost:18080";
   try {
-    const response = await fetch(`${SERVER_API_BASE}${path}`, {
+    const response = await fetch(`${apiBase.replace(/\/+$/, "")}${path}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(serverTimeoutMs)
     });

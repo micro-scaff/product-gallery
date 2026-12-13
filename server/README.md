@@ -35,6 +35,8 @@ PRODUCT_GALLERY_DB_PASSWORD="$project_gallery_mysql_password" GOTOOLCHAIN=local 
 
 可用 `curl http://127.0.0.1:18080/health` 确认服务可访问，响应的 `data.status` 应为 `ok`。
 
+生产环境的账号、监听地址和持久化配置见[生产打包与启动](../deploy/README.md)。
+
 ## 测试与验收
 
 在仓库根执行以下命令。集成聊天前确认已运行的 Flow Talk 可通过 `server/conf/app.ini` 配置的地址访问。
@@ -166,7 +168,7 @@ server/static/{file_type}/{file_name}-{user_id}
 | POST | `/api/client/auth/logout` | C 端退出 | 用户 |
 | GET | `/api/client/auth/me` | 获取当前 C 端用户 | 用户 |
 | GET | `/api/client/captcha` | 获取图形验证码凭证 | 游客 |
-| GET | `/api/client/products` | 已上架商品列表 | 游客/用户 |
+| GET | `/api/client/products` | 已上架商品列表，支持 `keyword`、`sort`、`page` 和 `page_size` | 游客/用户 |
 | GET | `/api/client/products/{id}` | 已上架商品详情 | 游客/用户 |
 | GET | `/api/client/profile` | 个人中心资料 | 用户 |
 | PATCH | `/api/client/profile` | 修改头像或手机号 | 用户 |
@@ -174,6 +176,8 @@ server/static/{file_type}/{file_name}-{user_id}
 | POST | `/api/client/products/{id}/chat` | 创建或复用商品咨询会话 | 游客/用户 |
 | GET | `/api/client/chats/{id}` | 获取会话业务上下文 | 游客/用户 |
 | POST | `/api/client/flow-talk/token` | 为当前游客或用户换取 Flow Talk 外部身份 Token | 游客/用户 |
+
+商品列表默认按更新时间倒序，支持 `sort=price_asc` 和 `sort=price_desc`。按价格排序时未标价记录在末尾，同价按更新时间倒序及 ID 正序排列。越界页返回空列表和实际总数。
 
 游客调用聊天相关接口时必须提交设备 ID；用户登录后同时提交登录凭证和设备 ID，用于完成游客身份合并。
 
