@@ -1,6 +1,11 @@
+/**
+ * 提供前后台登录、验证码和 Flow Talk 身份换票接口。
+ */
 package controllers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
 
@@ -25,8 +30,7 @@ type adminLoginRequest struct {
 	Password string `json:"password"`
 }
 
-// userLoginRequest supports both logged-in C-end users and visitor-device
-// binding. The captcha fields are optional in early local integration.
+// userLoginRequest 包含密码登录、验证码和当前匿名设备凭证。
 type userLoginRequest struct {
 	Phone             string `json:"phone"`
 	Password          string `json:"password"`
@@ -85,16 +89,22 @@ func (ctl *AuthController) AdminLogout(c *gin.Context) {
 	utils.OK(c, gin.H{"ok": true})
 }
 
-// ClientLogin mirrors admin login for C-end users and optionally binds the
-// current browser device fingerprint to the logged-in user.
+/**
+ * ClientLogin 验证图形验证码和账号，并关联当前浏览器的游客活动。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *AuthController) ClientLogin(c *gin.Context) {
 	var req userLoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.Fail(c, http.StatusBadRequest, "INVALID_BODY", "请求参数格式不正确")
 		return
 	}
-	if req.CaptchaID != "" && !utils.VerifyCaptcha(req.CaptchaID, req.CaptchaValue) {
+	if req.CaptchaID == "" || req.CaptchaValue == "" || !utils.VerifyCaptcha(req.CaptchaID, req.CaptchaValue) {
 		utils.Fail(c, http.StatusBadRequest, "CAPTCHA_INVALID", "验证码错误")
+		return
+	}
+	if req.DeviceFingerprint != "" && !validVisitorDevice(req.DeviceFingerprint) {
+		utils.Fail(c, http.StatusBadRequest, "INVALID_VISITOR", "设备标识格式不正确，请刷新后重试")
 		return
 	}
 	session, user, err := ctl.app.Auth.UserLogin(req.Phone, req.Password)
@@ -103,7 +113,11 @@ func (ctl *AuthController) ClientLogin(c *gin.Context) {
 		return
 	}
 	if req.DeviceFingerprint != "" {
-		_, _ = ctl.app.Users.TouchVisitor(req.DeviceFingerprint, user.ID)
+		if _, err := ctl.app.Users.TouchVisitor(req.DeviceFingerprint, user.ID, c.GetString("request_id")); err != nil {
+			ctl.app.Auth.Logout(session.Token)
+			utils.Fail(c, http.StatusInternalServerError, "DEVICE_SAVE_FAILED", "无法关联当前设备，请重试")
+			return
+		}
 	}
 	utils.OK(c, gin.H{"session": session, "user": user})
 }
@@ -132,13 +146,15 @@ func (ctl *AuthController) ClientLogout(c *gin.Context) {
 	utils.OK(c, gin.H{"ok": true})
 }
 
-// FlowTalkToken hands the frontend enough information to exchange the current
-// Product Gallery identity for a Flow Talk JWT. In the temporary local plan the
-// provider is "demo" and the Flow Talk server trusts any stable non-empty token.
+/**
+ * FlowTalkToken 签发当前业务会话或匿名设备的临时 Flow Talk 换票身份。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *AuthController) FlowTalkToken(c *gin.Context) {
 	var req flowTalkTokenRequest
 	_ = c.ShouldBindJSON(&req)
-	if strings.TrimSpace(req.VisitorDeviceID) != "" {
+	session, ok := ctl.sessionFromHeader(c)
+	if !ok && bearerToken(c) == "" && validVisitorDevice(req.VisitorDeviceID) {
 		utils.OK(c, gin.H{
 			"provider": ctl.app.Config.FlowTalk.Provider,
 			"token":    flowTalkVisitorAccessToken(req.VisitorDeviceID),
@@ -149,28 +165,51 @@ func (ctl *AuthController) FlowTalkToken(c *gin.Context) {
 		return
 	}
 
-	session, ok := ctl.sessionFromHeader(c)
-	if !ok {
+	if !ok || session.ActorType == "admin" && currentSession(c).ActorType != "admin" {
 		utils.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "未登录")
 		return
 	}
 	utils.OK(c, gin.H{
-		"provider":               ctl.app.Config.FlowTalk.Provider,
-		"token":                  flowTalkAccessToken(session),
-		"actor":                  session.ActorID,
-		"type":                   session.ActorType,
-		"base_url":               ctl.app.Config.FlowTalk.BaseURL,
-		"demo_peer_access_token": ctl.app.Config.FlowTalk.DemoPeerAccessToken,
+		"provider": ctl.app.Config.FlowTalk.Provider,
+		"token":    flowTalkAccessToken(session),
+		"actor":    session.ActorID,
+		"type":     session.ActorType,
+		"base_url": ctl.app.Config.FlowTalk.BaseURL,
 	})
 }
 
-// sessionFromHeader extracts and validates the local Product Gallery session.
+/**
+ * sessionFromHeader 读取已验证的会话，或从 Bearer 凭证查找账号。
+ * @param c 当前 Gin 请求上下文。
+ * @returns 业务会话及是否通过验证。
+ */
 func (ctl *AuthController) sessionFromHeader(c *gin.Context) (services.Session, bool) {
+	if session := currentSession(c); session.Token != "" {
+		return session, true
+	}
 	token := bearerToken(c)
-	if token == "" {
+	if token == "" || ctl.app.Auth == nil {
 		return services.Session{}, false
 	}
 	return ctl.app.Auth.Find(token)
+}
+
+/**
+ * validVisitorDevice 核对匿名标识是否适合用于业务和 Flow Talk 关联。
+ * @param deviceID 客户端保留的 FingerprintJS 或随机设备标识。
+ * @returns 标识非空、长度合适且只由可移植 ASCII 字符构成时返回真。
+ */
+func validVisitorDevice(deviceID string) bool {
+	if deviceID == "" || len(deviceID) > 255 {
+		return false
+	}
+	for _, character := range deviceID {
+		if character != '-' && character != '_' && (character < '0' || character > '9') &&
+			(character < 'a' || character > 'z') && (character < 'A' || character > 'Z') {
+			return false
+		}
+	}
+	return true
 }
 
 // bearerToken strips the Authorization header down to the raw token value.
@@ -196,11 +235,17 @@ func flowTalkAccessToken(session services.Session) string {
 	return replacer.Replace(token)
 }
 
-// flowTalkVisitorAccessToken maps an anonymous browser/device to a stable Flow
-// Talk demo identity. The output must stay short because the demo provider maps
-// it into Flow Talk's username column.
+/**
+ * flowTalkVisitorAccessToken 生成长度适用于 Flow Talk 的固定访客身份。
+ * @param visitorDeviceID Product Gallery 当前匿名设备标识。
+ * @returns 兼容旧联调身份的稳定凭证，超长时使用碰撞概率极低的摘要。
+ */
 func flowTalkVisitorAccessToken(visitorDeviceID string) string {
 	token := "pg-visitor-" + strings.TrimSpace(visitorDeviceID)
+	if len(token) > 59 {
+		digest := sha256.Sum256([]byte(visitorDeviceID))
+		return "pg-visitor-" + hex.EncodeToString(digest[:20])
+	}
 	replacer := strings.NewReplacer(":", "-", " ", "-", "_", "-", "@", "-")
 	return replacer.Replace(token)
 }

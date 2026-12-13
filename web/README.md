@@ -13,11 +13,18 @@ Web 端负责管理后台和 C 端页面实现，业务范围以根目录 [OVERV
 ## 开发命令
 
 ```bash
-npm install
+npm ci
 npm run dev
+npm test
 npm run build
 npm run lint
+npm run lint:test
+npm run typecheck
+npm run format:check
+npm run lint:style
 ```
+
+`package-lock.json` 随项目维护，变更依赖时使用 npm 更新。Vitest 从仓库根的 `__test__/web/` 发现镜像用例，测试不依赖本地服务。分层测试和联调前提见[项目测试指南](../docs/testing/README.md)。
 
 Web 默认请求 `http://localhost:18080` 的 Product Gallery Server。`http://localhost:8080` 由本地 `flow-talk-server` 使用，不作为业务后端地址。
 
@@ -65,10 +72,10 @@ NEXT_PUBLIC_API_BASE=http://localhost:18080 npm run dev
 ## 前端实现约定
 
 - Next App Router 的路由文件默认保持 Server Component，用于服务端获取首屏列表/详情数据，并通过 props 传给 `web/app/pages` 下的交互组件。
-- 只有确实需要浏览器能力的组件才保留 `"use client"`，例如 Ant Design 表单/弹窗/消息提示、`useState` 交互、`localStorage` 登录态、FingerprintJS、Flow Talk 发送消息等。
+- 只有确实需要浏览器能力的组件才保留 `"use client"`，例如 Ant Design 表单、`localStorage` 登录态、FingerprintJS 和上传。
 - 管理端登录态当前保存在 `localStorage`，服务端渲染阶段无法读取 Bearer token；如果后续需要严格的管理端 SSR 鉴权，应把登录态迁移为 HttpOnly Cookie 或由 Next 中间层代理注入。
 - 公共请求方法统一放在 `web/app/request`，负责 API Base、JSON/FormData 请求头、错误拦截和统一异常。
-- 管理端登录态保存在浏览器本地，公共请求层会自动为后台接口带上 `Authorization: Bearer <token>`。
+- 管理后台和 C 端分别保存会话。公共请求层按接口前缀带上对应的 `Authorization: Bearer <token>`。
 - 前端不使用全局头部和全局搜索；公开商品路由仍可通过 `/products` 直接访问。
 - 未登录状态不展示后台模块；直接进入管理端会跳转到 `/admin/login`。
 - 管理端模块访问由独立路由和 `AdminGate` 按登录角色控制：超级管理员可访问全部后台模块，普通管理员不能访问管理员管理和系统设置。
@@ -84,7 +91,7 @@ NEXT_PUBLIC_API_BASE=http://localhost:18080 npm run dev
 
 ## UI 风格
 
-前端 UI 使用 `$frontend-skill` 作为风格约束，并结合 Ant Design 组件完成实现。
+前端 UI 遵循 [UI/UX Pro Max 界面规范](../design-system/product-gallery/MASTER.md)，并结合 Ant Design 组件实现。
 
 - visual thesis：清爽克制的商品咨询工作台，白色与浅灰为主，使用一个稳定强调色突出操作和状态。
 - content plan：管理后台优先呈现工作区、列表、详情和聊天；C 端优先呈现商品、详情、登录和咨询入口。

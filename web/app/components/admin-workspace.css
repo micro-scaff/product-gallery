@@ -1,0 +1,566 @@
+/* 管理工作区采用展厅语义色，布局集中呈现导航、数据和操作。 */
+.admin-system.admin-workspace-shell {
+  grid-template-columns: 224px minmax(0, 1fr);
+  background: var(--background);
+}
+
+.admin-system .admin-sidebar {
+  padding: 23px 16px 16px;
+  border-color: var(--line);
+  background: var(--surface);
+  height: 100dvh;
+  gap: 34px;
+}
+
+.admin-system .admin-sidebar-brand {
+  align-items: center;
+  min-height: 50px;
+  text-decoration: none;
+  color: var(--foreground);
+}
+
+.admin-sidebar-mark {
+  border-radius: 8px;
+  background: var(--accent);
+  font-size: 20px;
+}
+
+.admin-system .admin-sidebar-mark .anticon,
+.admin-sign-in .admin-sidebar-mark .anticon {
+  color: var(--surface);
+}
+
+.admin-sidebar-brand strong,
+.admin-sidebar-brand small,
+.admin-account-context strong,
+.admin-account-context small {
+  display: block;
+}
+
+.admin-sidebar-brand small,
+.admin-account-context small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.admin-system .admin-side-nav {
+  gap: 4px;
+}
+
+.admin-system .admin-side-link {
+  padding: 9px 12px;
+  border-radius: 7px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 10px;
+}
+
+.admin-system .admin-side-link:hover,
+.admin-system .admin-side-link.active {
+  transform: none;
+}
+
+.admin-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-account-context {
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
+}
+
+.admin-footer-link,
+.admin-sidebar-footer .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 6px 12px;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--muted);
+  gap: 9px;
+}
+
+.admin-footer-link:hover {
+  color: var(--accent);
+}
+
+.admin-skip-link {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+  padding: 8px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--accent);
+  transform: translateY(-150%);
+}
+
+.admin-skip-link:focus {
+  transform: none;
+}
+
+.admin-system .workspace {
+  padding: 42px clamp(20px, 4vw, 60px) 52px;
+  max-width: 1352px;
+}
+
+.admin-system .admin-page-heading {
+  gap: 16px;
+  align-items: flex-end;
+  margin-bottom: 28px;
+}
+
+.admin-page-heading h1,
+.admin-sign-in h1 {
+  margin: 0;
+  line-height: 1.2;
+  font-size: clamp(25px, 2.8vw, 37px);
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.admin-page-heading p {
+  margin-top: 8px !important;
+  font-size: 14px;
+}
+
+.admin-page-actions,
+.admin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-filter-bar {
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-filter-bar .ant-input-search {
+  width: min(100%, 280px);
+}
+
+.admin-filter-bar .ant-select {
+  min-width: 132px;
+}
+
+.admin-panel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.admin-panel-heading {
+  margin: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.admin-panel-body {
+  padding: 18px;
+}
+
+.admin-system .ant-table-wrapper .ant-table {
+  border-radius: 0 !important;
+}
+
+.admin-system .ant-btn-primary {
+  box-shadow: none;
+}
+
+.admin-system .ant-table-thead > tr > th {
+  background: var(--background) !important;
+}
+
+.admin-system :where(a, button):focus-visible,
+.admin-sign-in :where(a, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.admin-system .ant-table-wrapper .ant-pagination {
+  padding-inline: 12px;
+}
+
+.admin-row-title {
+  font-weight: 650;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.admin-row-meta {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.admin-form-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.admin-inline-alert {
+  margin-bottom: 14px;
+}
+
+.admin-sign-in.login-page {
+  align-items: center;
+  position: relative;
+  padding: 62px 20px 30px;
+  background: var(--background);
+  min-height: 100dvh;
+}
+
+.admin-login-back {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+}
+
+.admin-sign-in .login-panel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.admin-sign-in h1 {
+  margin: 18px 0 27px;
+  font-size: 28px;
+}
+
+.admin-sign-in .ant-input,
+.admin-sign-in input.ant-input {
+  font-size: 16px;
+}
+
+.admin-sign-in :where(.ant-input-affix-wrapper, .ant-input, .ant-btn:not(.ant-input-password .ant-btn)) {
+  min-height: 44px;
+}
+
+.admin-login-error {
+  margin-bottom: 14px;
+}
+
+@media (width <= 920px) {
+  .admin-system .admin-sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    position: static;
+    padding: 8px 16px;
+    height: auto;
+    gap: 5px;
+  }
+
+  .admin-system .admin-side-nav {
+    grid-area: 2 / 1 / auto / span 2;
+    padding-bottom: 2px;
+  }
+
+  .admin-system .admin-side-link {
+    flex-shrink: 0;
+    min-width: 0;
+  }
+
+  .admin-sidebar-footer {
+    flex-direction: row;
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-account-context {
+    display: none;
+  }
+
+  .admin-system .workspace {
+    padding-block: 26px 40px;
+  }
+
+  .admin-system .admin-page-heading {
+    align-items: flex-start;
+  }
+}
+
+@media (width <= 550px) {
+  .admin-sidebar-brand small {
+    display: none;
+  }
+
+  .admin-footer-link,
+  .admin-sidebar-footer .ant-btn {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+
+  .admin-sidebar-footer {
+    gap: 0;
+  }
+
+  .admin-form-inline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-system :where(.workspace-header, .admin-side-link, .bubble) {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* 商品编辑采用可折行的资料和预览区域。 */
+.admin-product-detail .back-link {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 10px;
+  min-height: 35px;
+  gap: 7px;
+}
+
+.admin-product-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(240px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.admin-product-aside,
+.admin-owner-row {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-product-aside > .ant-btn {
+  justify-self: start;
+}
+
+.admin-markdown-tools {
+  margin: 18px 0 10px;
+}
+
+@media (width <= 1120px) {
+  .admin-product-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 宽屏双栏聊天在手机上切换为列表或消息区。 */
+.admin-chat-shell {
+  display: grid;
+  grid-template-columns: minmax(220px, 32%) minmax(0, 1fr);
+  height: calc(100dvh - 153px);
+  min-height: 420px;
+  max-height: 820px;
+}
+
+.admin-chat-list-pane,
+.admin-chat-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.admin-chat-list-pane {
+  border-inline-end: 1px solid var(--line);
+}
+
+.admin-chat-list-pane .ant-pagination {
+  justify-content: center;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-chat-list {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.admin-chat-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  min-height: 55px;
+  cursor: pointer;
+  text-align: start;
+  color: var(--foreground);
+  gap: 10px;
+}
+
+.admin-chat-row:is(:hover, [aria-current="true"]) {
+  background: var(--accent-soft);
+}
+
+.admin-chat-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.admin-chat-row strong,
+.admin-chat-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.admin-chat-row small {
+  color: var(--muted);
+}
+
+.admin-chat-row b {
+  padding: 1px 7px;
+  border-radius: 12px;
+  background: var(--accent);
+  font-size: 12px;
+  color: white;
+}
+
+.admin-chat-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-chat-detail-header h2 {
+  margin: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.admin-chat-detail-header p {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.admin-chat-warning {
+  flex-shrink: 0;
+  margin: 8px 12px 0;
+}
+
+.admin-chat-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px;
+  min-height: 0;
+  overflow: auto;
+  gap: 10px;
+}
+
+.admin-chat-messages > .ant-btn {
+  align-self: center;
+}
+
+.admin-chat-message {
+  align-self: flex-start;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-width: min(85%, 480px);
+  white-space: pre-wrap;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.admin-chat-message.own {
+  align-self: flex-end;
+  border-color: transparent;
+  background: var(--accent-soft);
+}
+
+.admin-chat-message small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.admin-chat-composer {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px 12px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+.admin-chat-composer :where(.ant-input, .ant-btn) {
+  min-height: 44px;
+}
+
+.admin-chat-composer .ant-input {
+  font-size: 16px;
+}
+
+.admin-settings-body p {
+  margin-bottom: 13px;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+@media (width <= 760px) {
+  .admin-chat-shell {
+    grid-template-columns: minmax(0, 1fr);
+    height: max(280px, calc(100dvh - 230px));
+    min-height: 260px;
+  }
+
+  .admin-chat-list-pane {
+    border-inline-end: 0;
+  }
+
+  .admin-chat-shell[data-mobile-detail="false"] .admin-chat-detail,
+  .admin-chat-shell[data-mobile-detail="true"] .admin-chat-list-pane {
+    display: none;
+  }
+
+  .admin-chat-detail-header {
+    align-items: flex-end;
+  }
+
+  .admin-chat-detail-header .ant-btn {
+    min-height: 44px;
+  }
+
+  .admin-system:has(.admin-chat-shell[data-mobile-detail="true"]) :is(.admin-sidebar, .admin-skip-link),
+  .chat-workspace:has(.admin-chat-shell[data-mobile-detail="true"]) .admin-page-heading {
+    display: none;
+  }
+
+  .admin-system .chat-workspace:has(.admin-chat-shell[data-mobile-detail="true"]) {
+    padding: 0;
+  }
+
+  .admin-chat-shell[data-mobile-detail="true"] {
+    border: 0;
+    border-radius: 0;
+    height: var(--admin-chat-viewport, 100dvh);
+    min-height: 0;
+    max-height: none;
+  }
+}

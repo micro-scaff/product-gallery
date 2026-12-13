@@ -1,3 +1,6 @@
+/**
+ * 处理账号登录与本地业务会话生命周期。
+ */
 package services
 
 import (
@@ -49,7 +52,12 @@ func (s *AuthService) AdminLogin(username string, password string) (Session, mod
 	return session, admin, nil
 }
 
-// UserLogin does the same for C-end users and records last_login_at.
+/**
+ * UserLogin 校验当前用户密码并更新最近登录时间。
+ * @param phone 登录手机号。
+ * @param password 当前用户密码。
+ * @returns 登录会话、用户资料和认证失败原因。
+ */
 func (s *AuthService) UserLogin(phone string, password string) (Session, models.User, error) {
 	var user models.User
 	if err := s.db.Where("phone = ?", phone).First(&user).Error; err != nil {
@@ -59,8 +67,18 @@ func (s *AuthService) UserLogin(phone string, password string) (Session, models.
 		return Session{}, user, errors.New("手机号或密码错误")
 	}
 	now := time.Now()
+	updated := s.db.Model(&models.User{}).Where("id = ? AND status = ? AND BINARY password = ?", user.ID, "active", password).
+		UpdateColumn("last_login_at", now)
+	if updated.Error != nil {
+		return Session{}, user, errors.New("暂时无法登录，请稍后重试")
+	}
+	if updated.RowsAffected == 0 {
+		var current models.User
+		if err := s.db.Select("id").First(&current, "id = ? AND status = ? AND BINARY password = ?", user.ID, "active", password).Error; err != nil {
+			return Session{}, user, errors.New("手机号或密码错误")
+		}
+	}
 	user.LastLoginAt = &now
-	_ = s.db.Save(&user).Error
 	session := s.newSession(user.ID, "user", "user")
 	return session, user, nil
 }
@@ -72,15 +90,47 @@ func (s *AuthService) Logout(token string) {
 	delete(s.sessions, token)
 }
 
-// Find validates token existence and expiration.
+/**
+ * Find 核对会话有效期和账号状态，并读取管理员的当前角色。
+ * @param token 业务会话凭证。
+ * @returns 有效会话及是否通过校验。
+ */
 func (s *AuthService) Find(token string) (Session, bool) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	session, ok := s.sessions[token]
+	s.mu.RUnlock()
 	if !ok || time.Now().After(session.ExpiresAt) {
 		return Session{}, false
 	}
+	if session.ActorType == "admin" {
+		var admin models.Admin
+		if err := s.db.Select("role").First(&admin, "id = ? AND status = ?", session.ActorID, "active").Error; err != nil {
+			return Session{}, false
+		}
+		session.Role = admin.Role
+	} else {
+		var user models.User
+		if err := s.db.Select("id").First(&user, "id = ? AND status = ?", session.ActorID, "active").Error; err != nil {
+			return Session{}, false
+		}
+	}
 	return session, true
+}
+
+/**
+ * Revoke 注销指定身份在其他设备上的业务会话。
+ * @param actorType 身份类型，用于区分后台管理员和 C 端用户。
+ * @param actorID 业务账号 ID。
+ * @param keepToken 需要保留的当前设备凭证，可传空以注销全部会话。
+ */
+func (s *AuthService) Revoke(actorType string, actorID string, keepToken string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, session := range s.sessions {
+		if key != keepToken && session.ActorType == actorType && session.ActorID == actorID {
+			delete(s.sessions, key)
+		}
+	}
 }
 
 // newSession creates and stores a 24-hour local session token.

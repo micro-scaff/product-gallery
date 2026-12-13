@@ -1,3 +1,6 @@
+/**
+ * 提供超级管理员维护普通管理员的接口。
+ */
 package controllers
 
 import (
@@ -47,8 +50,10 @@ func (ctl *AdminController) List(c *gin.Context) {
 	utils.OK(c, utils.Page{Items: items, Total: total, Page: page, PageSize: pageSize})
 }
 
-// Create adds a normal administrator. Super admin creation is handled by the
-// database seed path so there is only one bootstrap account.
+/**
+ * Create 创建普通管理员并记录审计目标。超级管理员由启动初始化。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *AdminController) Create(c *gin.Context) {
 	var req createAdminRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Username == "" || req.Password == "" {
@@ -60,10 +65,14 @@ func (ctl *AdminController) Create(c *gin.Context) {
 		utils.Fail(c, http.StatusBadRequest, "ADMIN_CREATE_FAILED", err.Error())
 		return
 	}
+	c.Set("audit_target_id", admin.ID)
 	utils.Created(c, admin)
 }
 
-// Update edits the mutable parts of a normal administrator account.
+/**
+ * Update 更新普通管理员可变字段，禁用后注销其仍存续的会话。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *AdminController) Update(c *gin.Context) {
 	var req updateAdminRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -75,11 +84,16 @@ func (ctl *AdminController) Update(c *gin.Context) {
 		utils.Fail(c, http.StatusBadRequest, "ADMIN_UPDATE_FAILED", err.Error())
 		return
 	}
+	if admin.Status == "disabled" {
+		ctl.app.Auth.Revoke("admin", admin.ID, "")
+	}
 	utils.OK(c, admin)
 }
 
-// ResetPassword writes the new plaintext password according to the confirmed
-// business rule.
+/**
+ * ResetPassword 更新普通管理员的登录密码并注销已有会话。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *AdminController) ResetPassword(c *gin.Context) {
 	var req resetPasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Password == "" {
@@ -90,5 +104,6 @@ func (ctl *AdminController) ResetPassword(c *gin.Context) {
 		utils.Fail(c, http.StatusBadRequest, "RESET_PASSWORD_FAILED", err.Error())
 		return
 	}
+	ctl.app.Auth.Revoke("admin", c.Param("id"), "")
 	utils.OK(c, gin.H{"ok": true})
 }

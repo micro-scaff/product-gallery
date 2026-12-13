@@ -1,38 +1,62 @@
+/**
+ * 管理后台系统咨询开关。
+ */
 "use client";
 
-import { App, Button, Radio, Space, Typography } from "antd";
 import { ReloadOutlined, SaveOutlined } from "@ant-design/icons";
-import { useState } from "react";
+import { Alert, App, Button, Radio, Skeleton } from "antd";
+import { useCallback, useEffect, useState } from "react";
 import { settingsApi, type ChatSetting } from "../api";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
-// AdminSettingsPage manages global settings available to super_admin.
-export default function AdminSettingsPage({
-  initialValue = "enabled",
-}: {
-  initialValue?: ChatSetting["value"];
-}) {
+/**
+ * 读取全局咨询开关，并在用户保存时提交更改。
+ * @returns 系统设置页。
+ */
+export default function AdminSettingsPage() {
   const { message } = App.useApp();
-  const [value, setValue] = useState<ChatSetting["value"]>(initialValue);
+  const [value, setValue] = useState<ChatSetting["value"]>();
+  const [savedValue, setSavedValue] = useState<ChatSetting["value"]>();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  async function loadSetting() {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
       const setting = await settingsApi.getChatSetting();
       setValue(setting.value);
-    } catch {
-      message.info("后端未启动，系统设置展示默认值。");
+      setSavedValue(setting.value);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "读取设置失败");
+    } finally {
+      setLoading(false);
     }
-  }
+  }, []);
 
-  // saveSetting persists the global chat switch. Product-level "inherit" reads
-  // this setting through backend business logic.
-  async function saveSetting() {
+  useEffect(() => {
+    void Promise.resolve().then(load);
+  }, [load]);
+
+  /**
+   * 保存全局咨询配置。
+   * @returns 设置更新请求完成时兑现。
+   */
+  async function save() {
+    if (!value) {
+      return;
+    }
+    setSaving(true);
     try {
       const setting = await settingsApi.updateChatSetting(value);
+      setSavedValue(setting.value);
       setValue(setting.value);
-      message.success("聊天开关已保存");
-    } catch {
-      message.error("保存失败，请确认后端服务已启动。");
+      message.success("咨询设置已保存");
+    } catch (failure) {
+      message.error(failure instanceof Error ? failure.message : "保存设置失败");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -40,28 +64,65 @@ export default function AdminSettingsPage({
     <main className="workspace">
       <WorkspaceHeader
         title="系统设置"
-        description="管理全局聊天策略，商品级策略在商品编辑中覆盖。"
         action={
-          <Space>
-            <Button icon={<ReloadOutlined />} onClick={loadSetting}>
-              刷新
+          <>
+            <Button
+              icon={<ReloadOutlined />}
+              loading={loading}
+              disabled={saving}
+              onClick={load}>
+              重新读取
             </Button>
-            <Button type="primary" icon={<SaveOutlined />} onClick={saveSetting}>
-              保存
+            <Button
+              type="primary"
+              icon={<SaveOutlined />}
+              loading={saving}
+              disabled={loading || !value || value === savedValue}
+              onClick={save}>
+              保存设置
             </Button>
-          </Space>
+          </>
         }
       />
-      <section className="table-panel">
-        <Typography.Title level={5}>全局聊天开关</Typography.Title>
-        <Radio.Group
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          options={[
-            { label: "启用聊天", value: "enabled" },
-            { label: "禁用聊天", value: "disabled" },
-          ]}
+      {error && (
+        <Alert
+          className="admin-inline-alert"
+          title={error}
+          type="error"
+          showIcon
         />
+      )}
+      <section
+        className="admin-panel"
+        aria-labelledby="setting-chat">
+        <h2
+          className="admin-panel-heading"
+          id="setting-chat">
+          全局咨询
+        </h2>
+        <div className="admin-panel-body admin-settings-body">
+          <p>关闭后，展厅商品隐藏咨询入口，已有会话只读。开启后，各商品可以独立关闭咨询。</p>
+          {loading ? (
+            <Skeleton
+              active
+              title={false}
+              paragraph={{ rows: 1 }}
+            />
+          ) : (
+            value && (
+              <Radio.Group
+                aria-labelledby="setting-chat"
+                value={value}
+                disabled={saving}
+                onChange={event => setValue(event.target.value)}
+                options={[
+                  { label: "启用咨询", value: "enabled" },
+                  { label: "关闭咨询", value: "disabled" }
+                ]}
+              />
+            )
+          )}
+        </div>
       </section>
     </main>
   );

@@ -1,0 +1,472 @@
+/* 商品展厅、详情与咨询界面的专属布局和交互样式。 */
+.gallery {
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vw, 3rem) 0 clamp(3.5rem, 7vw, 7rem);
+  width: min(100% - clamp(2rem, 8vw, 8rem), 78rem);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  min-height: clamp(23rem, 40vw, 34rem);
+  overflow: hidden;
+}
+
+.hero,
+.detailIntro {
+  animation: gallery-enter 240ms ease-out;
+}
+
+.heroCopy {
+  display: grid;
+  align-content: center;
+  padding: clamp(1.75rem, 4.5vw, 4.5rem);
+  min-width: 0;
+  justify-items: start;
+  gap: 1.5rem;
+}
+
+.heroTitle,
+.detailTitle {
+  margin: 0;
+  line-height: 1.06;
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  font-size: clamp(2.65rem, 5.6vw, 5.25rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.heroCopy p,
+.detailSummary {
+  margin: 0;
+  max-width: 33ch;
+  line-height: 1.7;
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.heroMedia,
+.cardMedia,
+.detailMedia {
+  position: relative;
+  background: var(--surface-muted);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.heroImage,
+.coverImage {
+  object-fit: cover;
+}
+
+.heroImage {
+  object-position: center;
+}
+
+.catalog {
+  margin-top: clamp(2.75rem, 6vw, 5.5rem);
+  scroll-margin-top: 1.5rem;
+}
+
+.catalogHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  gap: 0.5rem 1rem;
+}
+
+.catalogHeader h2,
+.detailContent h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  color: var(--foreground);
+}
+
+.catalogHeader p {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.catalogGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.cardLink {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  height: 100%;
+  text-decoration: none;
+  color: var(--foreground);
+}
+
+.cardMedia,
+.detailMedia {
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+}
+
+.coverImage {
+  transition: transform 200ms ease-out;
+}
+
+.cardLink:hover .coverImage,
+.cardLink:focus-visible .coverImage {
+  transform: scale(1.025);
+}
+
+.coverPlaceholder {
+  display: grid;
+  position: absolute;
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+  color: var(--muted);
+  inset: 0;
+  place-items: center;
+}
+
+.cardCopy {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem 0.125rem 1.125rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.cardTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  line-height: 1.45;
+  font-size: 1.15rem;
+  font-weight: 650;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.cardArrow {
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+.cardSummary,
+.cardPrice {
+  margin: 0;
+  line-height: 1.55;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.cardSummary {
+  color: var(--muted);
+}
+
+.cardPrice,
+.detailPrice {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: clamp(2.5rem, 8vw, 5rem) 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.emptyIcon {
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+
+.empty h1,
+.empty h3,
+.empty p {
+  margin: 0;
+}
+
+.empty h1,
+.empty h3 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.empty p {
+  color: var(--muted);
+}
+
+.action,
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  line-height: 1.4;
+  font-weight: 600;
+  text-decoration: none;
+  gap: 0.625rem;
+}
+
+.action {
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--surface);
+  transition: background 160ms ease-out;
+}
+
+.action:hover {
+  background: var(--accent-dark);
+  color: var(--surface);
+}
+
+.back {
+  margin-bottom: 1rem;
+  color: var(--muted);
+}
+
+.back:hover {
+  color: var(--accent);
+}
+
+.gallery :is(a, button):focus-visible,
+.chatDrawer :is(a, button, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.detailIntro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  align-items: center;
+  gap: clamp(1.5rem, 6vw, 6rem);
+}
+
+.detailCopy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.detailTitle {
+  font-size: clamp(2.3rem, 4.8vw, 4.45rem);
+}
+
+.detailPrice {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.7vw, 2rem);
+  color: var(--foreground);
+}
+
+.detailMedia {
+  min-width: 0;
+}
+
+.detailContent {
+  margin-top: clamp(2.5rem, 6vw, 4.75rem);
+  padding-top: clamp(1.25rem, 4vw, 2.5rem);
+  border-top: 1px solid var(--line);
+  max-width: 55rem;
+  overflow-wrap: anywhere;
+}
+
+.detailContent h2 {
+  margin-bottom: 1rem;
+}
+
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- 仅覆盖本区域中的第三方 Markdown 预览。 */
+.detailContent :global(.wmde-markdown) {
+  background: transparent;
+  line-height: 1.7;
+  color: var(--foreground);
+}
+
+.chatLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.chatProduct {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.chatProduct strong {
+  font-weight: 650;
+  color: var(--foreground);
+}
+
+.chatHistory {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: start;
+  margin: 0;
+  padding: 0.25rem;
+  min-height: 0;
+  overflow: auto;
+  list-style: none;
+  gap: 0.75rem;
+}
+
+.chatHint,
+.chatBubble {
+  margin: 0;
+  line-height: 1.55;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.chatHint {
+  color: var(--muted);
+}
+
+.chatBubble {
+  padding: 0.65rem 0.875rem;
+  border-radius: 0.75rem;
+  background: var(--surface-muted);
+  max-width: 88%;
+  white-space: pre-wrap;
+  color: var(--foreground);
+}
+
+.chatMine {
+  align-self: end;
+  background: var(--accent-soft);
+}
+
+.chatFeedback {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.messageForm {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.messageSend,
+.messageInput {
+  min-height: 2.75rem;
+}
+
+.messageInput {
+  font-size: 1rem;
+}
+
+@media (width <= 56rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 20rem;
+  }
+
+  .catalogGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 40rem) {
+  .gallery {
+    width: calc(100% - 2rem);
+  }
+
+  .hero,
+  .detailIntro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero {
+    min-height: 0;
+  }
+
+  .heroMedia {
+    aspect-ratio: 4 / 3;
+  }
+
+  .heroCopy {
+    gap: 1rem;
+  }
+
+  .detailCopy {
+    gap: 0.75rem;
+  }
+}
+
+@media (width <= 29rem) {
+  .catalogGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@keyframes gallery-enter {
+  from {
+    opacity: 0.8;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .detailIntro {
+    animation: none;
+  }
+
+  .coverImage,
+  .action {
+    transition: none;
+  }
+
+  .cardLink:hover .coverImage,
+  .cardLink:focus-visible .coverImage {
+    transform: none;
+  }
+}

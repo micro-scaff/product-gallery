@@ -1,18 +1,19 @@
+/** 全站排版、主题变量及页面布局。 */
 @import "tailwindcss";
 
 /* Design tokens shared by Ant Design theme overrides and handcrafted layout. */
 :root {
-  --background: #f0f2f5;
-  --foreground: #1c1e21;
-  --muted: #65676b;
-  --line: #dadde1;
-  --accent: #1877f2;
-  --accent-dark: #0866d8;
-  --accent-soft: #e7f3ff;
-  --surface: #ffffff;
-  --surface-muted: #f7f8fa;
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.08);
-  --shadow-lift: 0 10px 24px rgba(24, 119, 242, 0.12);
+  --background: #f5f3ee;
+  --foreground: #231f1b;
+  --muted: #665c50;
+  --line: #ddd6ca;
+  --accent: #a33d20;
+  --accent-dark: #852e16;
+  --accent-soft: #f8e7da;
+  --surface: #fffdf8;
+  --surface-muted: #eee9df;
+  --shadow-soft: 0 1px 3px rgb(35 31 27 / 8%);
+  --shadow-lift: 0 10px 24px rgb(35 31 27 / 12%);
 }
 
 /* Tailwind theme aliases keep utility classes aligned with local CSS variables. */
@@ -37,36 +38,20 @@ body {
   background: var(--background);
 }
 
-.admin-entry {
-  align-items: center;
-  animation: surface-enter 260ms ease both;
-  backdrop-filter: blur(14px);
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.68);
-  border-radius: 999px;
-  box-shadow: 0 10px 26px rgba(28, 30, 33, 0.12);
-  color: var(--foreground);
-  display: inline-flex;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 15px;
-  position: fixed;
-  right: 22px;
-  text-decoration: none;
-  top: 18px;
-  transition:
-    background 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
-  z-index: 30;
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent-dark);
+  outline-offset: 3px;
 }
 
-.admin-entry:hover {
-  background: var(--surface);
-  box-shadow: var(--shadow-lift);
-  color: var(--accent);
-  transform: translateY(-1px);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .admin-workspace-shell {
@@ -867,15 +852,6 @@ body {
 }
 
 @media (max-width: 640px) {
-  .admin-entry {
-    right: 14px;
-    top: 14px;
-  }
-
-  .admin-entry span {
-    display: none;
-  }
-
   .hero-title {
     font-size: 40px !important;
   }

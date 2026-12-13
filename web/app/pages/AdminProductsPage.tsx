@@ -1,202 +1,236 @@
+/**
+ * 商品管理列表、快捷状态变更和创建草稿。
+ */
 "use client";
 
-import {
-  App,
-  Badge,
-  Button,
-  Empty,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Space,
-  Table,
-  Tag,
-  Typography,
-  Upload,
-} from "antd";
-import {
-  ArrowRightOutlined,
-  CheckCircleOutlined,
-  CloudUploadOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  StopOutlined,
-} from "@ant-design/icons";
+import { ArrowRightOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Empty, Form, Input, Modal, Select, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import Link from "next/link";
-import { useState } from "react";
-import { MarkdownEditorField } from "../components/MarkdownEditorField";
+import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
 import { adminProductsApi, type Product, type ProductPayload } from "../api";
+import { useAdminCollection } from "./AdminCollection";
+import { productChatPolicies, productStatuses } from "./AdminProductLabels";
 import { money } from "./format";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
-// AdminProductsPage is intentionally list-first. Detail editing lives on
-// /admin/products/[id] so every module has a clear route boundary.
-export default function AdminProductsPage({
-  initialProducts = [],
-}: {
-  initialProducts?: Product[];
-}) {
-  const { message } = App.useApp();
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+/**
+ * 展示可管理的商品，并提供查找、创建、查看和上下架操作。
+ * @returns 商品管理列表页。
+ */
+export default function AdminProductsPage() {
+  const { message, modal } = App.useApp();
+  const router = useRouter();
+  const [keyword, setKeyword] = useState("");
+  const [status, setStatus] = useState<Product["status"]>();
+  const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [statusChangingId, setStatusChangingId] = useState<string>();
   const [form] = Form.useForm<ProductPayload>();
+  const load = useCallback(() => adminProductsApi.list({ page, page_size: 20, keyword, status }), [keyword, page, status]);
+  const collection = useAdminCollection(load);
 
-  async function refresh() {
-    try {
-      const page = await adminProductsApi.list();
-      setProducts(page.items);
-    } catch {
-      message.info("后端未启动，暂无商品数据。");
-    }
-  }
-
+  /**
+   * 保存初始商品资料，并前往正式编辑页面。
+   * @param values 草稿标题和简介。
+   * @returns 创建请求完成时兑现。
+   */
   async function createProduct(values: ProductPayload) {
+    setSaving(true);
     try {
-      const product = await adminProductsApi.create({
-        ...values,
-        // New products start by inheriting the global chat switch unless an
-        // explicit product policy is later chosen in detail editing.
-        chat_policy: "inherit",
-      });
-      setProducts((prev) => [product, ...prev]);
-      message.success("商品草稿已创建");
+      const product = await adminProductsApi.create({ ...values, chat_policy: "inherit" });
       setOpen(false);
       form.resetFields();
-    } catch {
-      message.error("创建失败，请确认后端服务已启动。");
+      message.success("商品草稿已创建");
+      router.push(`/admin/products/${encodeURIComponent(product.id)}`);
+    } catch (failure) {
+      message.error(failure instanceof Error ? failure.message : "创建草稿失败");
+    } finally {
+      setSaving(false);
     }
   }
 
-  // changeProductStatus is the bridge between management and the C-end list:
-  // only products marked as "published" are returned by /api/client/products.
-  async function changeProductStatus(product: Product, status: "published" | "offline") {
+  /**
+   * 执行商品上下架，并从后端重新读取筛选后的页面。
+   * @param product 选中的商品。
+   * @param nextStatus 已上架或已下架。
+   * @returns 状态操作完成时兑现。
+   */
+  async function changeProductStatus(product: Product, nextStatus: "published" | "offline") {
     setStatusChangingId(product.id);
     try {
-      if (status === "published") {
+      if (nextStatus === "published") {
         await adminProductsApi.publish(product.id);
       } else {
         await adminProductsApi.offline(product.id);
       }
-      setProducts((prev) =>
-        prev.map((item) => (item.id === product.id ? { ...item, status } : item)),
-      );
-      message.success(status === "published" ? "商品已上架，C 端可见" : "商品已下架，C 端不可见");
-    } catch {
-      message.error("状态更新失败，请确认后端服务已启动。");
+      collection.refresh();
+      message.success(nextStatus === "published" ? "商品已上架" : "商品已下架");
+    } catch (failure) {
+      message.error(failure instanceof Error ? failure.message : "商品状态更新失败");
     } finally {
       setStatusChangingId(undefined);
     }
   }
 
-  // Keep table columns near the page so product list behavior is easy to scan.
-  const productColumns: ColumnsType<Product> = [
-    { title: "商品", dataIndex: "title" },
+  const columns: ColumnsType<Product> = [
+    {
+      title: "商品",
+      dataIndex: "title",
+      width: 230,
+      render: (title: string, product) => (
+        <>
+          <Link
+            className="admin-row-title"
+            href={`/admin/products/${encodeURIComponent(product.id)}`}>
+            {title}
+          </Link>
+          {product.summary && <span className="admin-row-meta">{product.summary}</span>}
+        </>
+      )
+    },
     {
       title: "状态",
       dataIndex: "status",
-      width: 110,
-      render: (value) => <Tag>{value}</Tag>,
+      width: 92,
+      render: (value: Product["status"]) => <Tag color={productStatuses[value].color}>{productStatuses[value].label}</Tag>
     },
-    {
-      title: "价格",
-      dataIndex: "price",
-      width: 140,
-      render: (value) => money(value),
-    },
-    {
-      title: "聊天",
-      dataIndex: "chat_policy",
-      width: 120,
-      render: (value) => <Badge status="processing" text={value} />,
-    },
+    { title: "价格", dataIndex: "price", width: 110, render: value => money(value) || "—" },
+    { title: "咨询", dataIndex: "chat_policy", width: 120, render: (value: Product["chat_policy"]) => productChatPolicies[value] },
     {
       title: "操作",
-      width: 220,
-      render: (_, record) => (
+      width: 175,
+      render: (_, product) => (
         <Space>
-          {record.status === "published" ? (
-            <Button
-              danger
-              size="small"
-              icon={<StopOutlined />}
-              loading={statusChangingId === record.id}
-              onClick={() => void changeProductStatus(record, "offline")}
-            >
-              下架
-            </Button>
-          ) : (
-            <Button
-              type="primary"
-              size="small"
-              icon={<CheckCircleOutlined />}
-              loading={statusChangingId === record.id}
-              onClick={() => void changeProductStatus(record, "published")}
-            >
-              上架
-            </Button>
-          )}
-          <Link href={`/admin/products/${record.id}`} className="row-link">
-            详情 <ArrowRightOutlined />
+          <Link href={`/admin/products/${encodeURIComponent(product.id)}`}>
+            编辑 <ArrowRightOutlined aria-hidden="true" />
           </Link>
+          <Button
+            type="text"
+            loading={statusChangingId === product.id}
+            disabled={Boolean(statusChangingId)}
+            onClick={() => {
+              if (product.status === "published") {
+                modal.confirm({
+                  title: `下架「${product.title}」？`,
+                  content: "下架后，访客无法继续查看商品。",
+                  okText: "下架",
+                  cancelText: "取消",
+                  onOk: () => changeProductStatus(product, "offline")
+                });
+              } else {
+                void changeProductStatus(product, "published");
+              }
+            }}>
+            {product.status === "published" ? "下架" : "上架"}
+          </Button>
         </Space>
-      ),
-    },
+      )
+    }
   ];
 
   return (
     <main className="workspace">
       <WorkspaceHeader
         title="商品管理"
-        description="商品创建、编辑、上下架和聊天策略在这里处理。"
+        description="维护商品资料、展厅上下架与咨询策略。"
         action={
-          <Space>
-            <Button icon={<ReloadOutlined />} onClick={refresh}>
-              刷新
-            </Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
-              新建商品
-            </Button>
-          </Space>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setOpen(true)}>
+            新建商品
+          </Button>
         }
       />
-      <section className="table-panel">
-        <Typography.Title level={5}>商品列表</Typography.Title>
+      {collection.error && (
+        <Alert
+          className="admin-inline-alert"
+          title={collection.error}
+          type="error"
+          showIcon
+        />
+      )}
+      <section
+        className="admin-panel"
+        aria-label="商品列表">
+        <div className="admin-filter-bar">
+          <Input.Search
+            aria-label="搜索商品"
+            placeholder="按商品名称搜索"
+            allowClear
+            onSearch={value => {
+              setKeyword(value.trim());
+              setPage(1);
+            }}
+          />
+          <Select
+            aria-label="商品状态"
+            placeholder="全部状态"
+            value={status}
+            allowClear
+            options={Object.entries(productStatuses)
+              .filter(([value]) => value !== "deleted")
+              .map(([value, state]) => ({ value, label: state.label }))}
+            onChange={value => {
+              setStatus(value);
+              setPage(1);
+            }}
+          />
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={collection.refresh}
+            loading={collection.loading}>
+            刷新
+          </Button>
+        </div>
         <Table
           rowKey="id"
           size="middle"
-          columns={productColumns}
-          dataSource={products}
-          pagination={false}
-          locale={{ emptyText: <Empty description="暂无商品" /> }}
+          columns={columns}
+          dataSource={collection.data?.items ?? []}
+          loading={collection.loading}
+          scroll={{ x: 720 }}
+          pagination={{ current: page, pageSize: 20, total: collection.data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={keyword || status ? "暂无符合条件的商品" : "暂无商品"}
+              />
+            )
+          }}
         />
       </section>
+
       <Modal
-        title="创建商品草稿"
+        title="新建商品草稿"
         open={open}
-        onCancel={() => setOpen(false)}
+        confirmLoading={saving}
+        onCancel={() => {
+          if (!saving) setOpen(false);
+        }}
         onOk={() => form.submit()}
-        okText="创建"
-        cancelText="取消"
-      >
-        <Form form={form} layout="vertical" onFinish={createProduct}>
-          <Form.Item name="title" label="标题" rules={[{ required: true }]}>
-            <Input placeholder="商品标题" />
+        okText="创建并编辑"
+        cancelText="取消">
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={createProduct}>
+          <Form.Item
+            name="title"
+            label="商品名称"
+            rules={[{ required: true, whitespace: true, message: "请输入商品名称" }]}>
+            <Input />
           </Form.Item>
-          <Form.Item name="summary" label="简介" rules={[{ required: true }]}>
-            <Input.TextArea rows={2} placeholder="列表和详情页摘要" />
+          <Form.Item
+            name="summary"
+            label="简介"
+            rules={[{ required: true, whitespace: true, message: "请输入商品简介" }]}>
+            <Input.TextArea rows={3} />
           </Form.Item>
-          <Form.Item name="price" label="价格">
-            <InputNumber min={0} precision={2} className="full-width" />
-          </Form.Item>
-          <Form.Item name="detail_md" label="Markdown 详情">
-            <MarkdownEditorField height="360px" />
-          </Form.Item>
-          <Upload beforeUpload={() => false} maxCount={1}>
-            <Button icon={<CloudUploadOutlined />}>选择封面或文档</Button>
-          </Upload>
         </Form>
       </Modal>
     </main>

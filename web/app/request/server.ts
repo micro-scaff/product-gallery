@@ -1,8 +1,4 @@
-// Server-side Product Gallery request helpers.
-//
-// These functions are used only from Next.js Server Components / route files.
-// They fetch initial page data during SSR so the browser does not have to render
-// sample data first and then immediately re-request the same list/detail data.
+/** 在 Next.js 服务端页面读取业务接口的首屏数据和 HTTP 状态。 */
 
 type ServerEnvelope<T> = {
   data?: T;
@@ -13,7 +9,13 @@ type ServerEnvelope<T> = {
 };
 
 const SERVER_API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:18080";
+const serverTimeoutMs = 5000;
 
+/**
+ * 序列化服务端业务接口的查询参数。
+ * @param params 过滤条件和分页等参数，省略未设置的值。
+ * @returns 不含前导问号的查询字符串。
+ */
 export function serverQuery(params: Record<string, string | number | undefined>) {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -24,21 +26,35 @@ export function serverQuery(params: Record<string, string | number | undefined>)
   return query.toString();
 }
 
-export async function serverRequest<T>(path: string): Promise<T | null> {
+type ServerResult<T> = { data: T; ok: true } | { status: number; ok: false };
+
+/**
+ * 获取不缓存的首屏数据，保留 HTTP 状态以区分不存在和暂时无法连接。
+ * @param path 业务接口的相对路径和查询参数。
+ * @returns 成功数据或失败状态。请求超时和网络故障使用状态 0。
+ */
+export async function serverRequestResult<T>(path: string): Promise<ServerResult<T>> {
   try {
     const response = await fetch(`${SERVER_API_BASE}${path}`, {
-      // Product/admin data changes frequently during local implementation, so
-      // each request should read fresh data instead of using a static cache.
       cache: "no-store",
+      signal: AbortSignal.timeout(serverTimeoutMs)
     });
     const payload = (await response.json().catch(() => ({}))) as ServerEnvelope<T>;
-    if (!response.ok || payload.error) {
-      return null;
+    if (!response.ok || payload.error || payload.data == null) {
+      return { ok: false, status: response.status };
     }
-    return payload.data ?? null;
+    return { ok: true, data: payload.data };
   } catch {
-    // SSR should not fail the whole page just because the local Go backend is
-    // stopped. Client pages still render with their sample fallback data.
-    return null;
+    return { ok: false, status: 0 };
   }
+}
+
+/**
+ * 获取首屏数据，沿用已有列表页面使用的可空返回值。
+ * @param path 业务接口的相对路径和查询参数。
+ * @returns 业务数据，当前无法取得时返回 null。
+ */
+export async function serverRequest<T>(path: string): Promise<T | null> {
+  const result = await serverRequestResult<T>(path);
+  return result.ok ? result.data : null;
 }

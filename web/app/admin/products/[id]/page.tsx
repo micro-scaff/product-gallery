@@ -1,23 +1,24 @@
+/**
+ * 受保护的动态商品管理路由。
+ */
 import { AdminGate } from "../../../components/AdminGate";
 import { AdminWorkspaceShell } from "../../../components/AdminWorkspaceShell";
 import AdminProductDetailPage from "../../../pages/AdminProductDetailPage";
-import type { Product } from "../../../api/types";
-import { serverRequest } from "../../../request/server";
 
-export const dynamic = "force-dynamic";
-
-// Dynamic admin product route; params are awaited for Next.js App Router.
-export default async function AdminProductDetailRoute({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+/**
+ * 将 App Router 的商品标识传给有浏览器会话的编辑页。
+ * @param props 包含当前商品标识的动态路由参数。
+ * @returns 受保护的商品编辑工作区。
+ */
+export default async function AdminProductDetailRoute({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const product = await serverRequest<Product>(`/api/admin/products/${id}`);
   return (
     <AdminGate>
       <AdminWorkspaceShell>
-        <AdminProductDetailPage productId={id} initialProduct={product ?? undefined} />
+        <AdminProductDetailPage
+          key={id}
+          productId={id}
+        />
       </AdminWorkspaceShell>
     </AdminGate>
   );

@@ -4,7 +4,7 @@ Server 端负责业务接口、权限校验、数据持久化、上传文件管�
 
 ## 技术栈
 
-- Go `1.25.4`
+- Go `1.26.12`
 - Gin
 - MySQL
 - HTTP API 前缀统一使用 `/api`
@@ -13,113 +13,43 @@ Server 端负责业务接口、权限校验、数据持久化、上传文件管�
 
 后端代码参考 `https://github.com/Not-have/demo-go/tree/main/demo-gin-mvc-verification-code` 的轻量 Gin MVC 结构：`main.go` 初始化 Gin，`routers` 注册路由，`controllers` 处理 HTTP 请求，`models` 放数据模型，`middlewares` 放中间件。当前项目在此基础上增加 `services` 和 `utils`，让业务逻辑更清楚。
 
-## 本地数据库
+## 本地数据库与启动
 
-```ini
-host = 127.0.0.1
-port = 3306
-username = root
-password = admin
-database = product_gallery
-```
-
-## 开发命令
-
-```bash
-go mod tidy
-go run .
-```
-
-默认启动端口为 `18080`。本机 `8080` 预留给 `flow-talk-server` 聊天通讯服务，避免业务后端与通讯服务端口冲突。
-
-如需临时切换端口：
-
-```bash
-APP_PORT=18081 go run .
-```
-
-## Fresh 启动方式
-
-适合第一次拉项目、清空本地缓存后重启、或联调环境想重新确认链路时使用。
-
-1. 确认 MySQL 已启动，并创建本地数据库：
+已运行的本地 MySQL 使用 `127.0.0.1:3306`。首次联调先在 MySQL 中执行以下 SQL。
 
 ```sql
-CREATE DATABASE IF NOT EXISTS product_gallery
-  DEFAULT CHARACTER SET utf8mb4
-  DEFAULT COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS `product-gallery`
+  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-2. 确认配置文件存在：`server/conf/app.ini`。
+连接配置在 `conf/app.ini`。运行时用 `PRODUCT_GALLERY_DB_PASSWORD` 提供数据库密码。可用 `PRODUCT_GALLERY_DB_HOST`、`PRODUCT_GALLERY_DB_PORT`、`PRODUCT_GALLERY_DB_USER`、`PRODUCT_GALLERY_DB_NAME` 覆盖默认连接项。
 
-```ini
-[app]
-port = 18080
+在 `server/` 运行，以下为 zsh 示例。
 
-[database]
-host = 127.0.0.1
-port = 3306
-username = root
-password = admin
-database = product_gallery
-
-[flow_talk]
-provider = demo
-base_url = http://127.0.0.1:8080
-demo_peer_access_token = product-gallery-demo-client
+```zsh
+read -rs 'project_gallery_mysql_password?MySQL 密码 '
+PRODUCT_GALLERY_DB_PASSWORD="$project_gallery_mysql_password" GOTOOLCHAIN=local go run .
 ```
 
-3. 清理本地构建缓存并重新拉取依赖：
+默认端口为 `18080`，可通过 `APP_PORT` 临时覆盖。启动后自动执行 GORM `AutoMigrate`，若数据库没有超级管理员，则使用 `conf/app.ini` 中的 `[super_admin]` 账号配置，账号默认是 `admin`。本地默认初始密码为 `product-gallery`，可在首次启动时通过 `PRODUCT_GALLERY_ADMIN_PASSWORD` 设置。已有管理员不会随启动重置。
+
+可用 `curl http://127.0.0.1:18080/health` 确认服务可访问，响应的 `data.status` 应为 `ok`。
+
+## 测试与验收
+
+在仓库根执行以下命令。集成聊天前确认已运行的 Flow Talk 可通过 `server/conf/app.ini` 配置的地址访问。
 
 ```bash
-cd server
-go clean -cache -modcache
-go mod tidy
+python3 -B agent-harness/scripts/check-go.py --module ./server --check test --check vet
 ```
 
-4. 先启动本地 Flow Talk 通讯服务，保持 `8080` 端口可用：
+项目检查入口及联调条件见[测试与验收](../docs/testing/README.md)。
 
-```bash
-cd /Users/liyong/Desktop/code/flow-talk/flow-talk-server
-go run .
-```
+## 聊天联调
 
-5. 启动 Product Gallery 后端：
+默认预留 `127.0.0.1:8080` 给现有 Flow Talk 通讯服务。临时接入使用 `demo` provider，通过业务服务代理读取和发送消息并核对咨询归属。消息持久化仍由 Flow Talk 提供。当前项目的业务端口为 `18080`。
 
-```bash
-cd /Users/liyong/Desktop/code/product-gallery/server
-go run .
-```
-
-6. 验证后端健康检查：
-
-```bash
-curl http://127.0.0.1:18080/health
-```
-
-期望返回：
-
-```json
-{"data":{"status":"ok"}}
-```
-
-启动后会自动执行 GORM `AutoMigrate`，并初始化默认超级管理员：
-
-```text
-username: admin
-password: product-gallery
-```
-
-本地配置文件位于 `server/conf/app.ini`。临时 Flow Talk 联调方案使用：
-
-```ini
-[flow_talk]
-provider = demo
-base_url = http://127.0.0.1:8080
-demo_peer_access_token = product-gallery-demo-client
-```
-
-其中 `provider = demo` 对应当前 `flow-talk-server` 内置的本地 demo provider，用于快速跑通外部登录、单聊、发送消息和历史消息读取。
+本地 Flow Talk 需在 `debug` 模式显式启用其 `conf/app.ini` 中的 `[auth] enable_demo = true`。可访问 `http://127.0.0.1:8080/api/auth/providers` 核对返回的 `data.demo` 为 `true`。Demo 未启用时，展厅仍可浏览，咨询会显示连接失败并允许重试。
 
 ## 后端实现约定
 

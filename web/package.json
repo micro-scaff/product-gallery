@@ -6,7 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "lint:test": "cd .. && eslint --config web/eslint.test.config.mjs __test__/web",
+    "lint:style": "stylelint \"app/**/*.css\"",
+    "format:check": "prettier --config prettier.config.mjs --check \"app/**/*.{js,jsx,ts,tsx}\" \"../__test__/web/**/*.{js,jsx,ts,tsx}\" \"*.mjs\" \"tsconfig*.json\" package.json",
+    "typecheck": "next typegen && tsc --noEmit && tsc --project tsconfig.test.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",
@@ -18,13 +23,25 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@mt-kit/prettier-config": "2.1.0",
+    "@mt-kit/stylelint-config": "2.1.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
+    "prettier": "3.10.2",
+    "stylelint": "16.26.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "@mt-kit/stylelint-config": {
+      "stylelint-config-recommended-vue": {
+        "stylelint-config-html": "1.1.0"
+      }
+    }
   }
 }

@@ -30,8 +30,8 @@ Product Gallery 是一个面向商品展示与咨询场景的 Web 系统，由�
 ### 1.2 技术实现取向
 
 - 后端使用 Go 实现，采用 Gin MVC 风格组织代码。
-- 前端使用 Next.js 和 Ant Design 实现，UI 风格遵循 `$frontend-skill` 的克制、清晰、少卡片、强信息层级原则。
-- 数据库连接本地 MySQL，数据库名为 `product_gallery`。
+- 前端使用 Next.js 和 Ant Design，遵循 [UI/UX Pro Max 界面规范](design-system/product-gallery/MASTER.md) 的信息层级和交互约定。
+- 数据库连接本地 MySQL，数据库名为 `product-gallery`。
 - 首期以前端控制交互、表单校验、页面入口和权限展示为主，后端逻辑保持简洁。
 - 后端不要求对所有接口做完整权限验证，只对登录、账号状态、关键写操作和必要的数据归属做基础校验。
 

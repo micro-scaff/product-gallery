@@ -1,7 +1,11 @@
+/**
+ * 提供后台用户管理和 C 端设备、资料及密码入口。
+ */
 package controllers
 
 import (
 	"net/http"
+	"product-gallery/models"
 
 	"product-gallery/utils"
 
@@ -38,31 +42,42 @@ type changePasswordRequest struct {
 // binds it to a logged-in user.
 type visitorDeviceRequest struct {
 	DeviceFingerprint string `json:"device_fingerprint"`
-	UserID            string `json:"user_id"`
 }
 
-// List returns C-end users for the management backend.
+/**
+ * List 返回符合筛选条件的用户，根据业务角色隐藏手机号。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *UserController) List(c *gin.Context) {
 	page, pageSize, offset := utils.Pagination(c)
-	items, total, err := ctl.app.Users.List(c.Query("keyword"), page, pageSize, offset)
+	items, total, err := ctl.app.Users.List(c.Query("keyword"), c.Query("status"), pageSize, offset)
 	if err != nil {
 		utils.Fail(c, http.StatusInternalServerError, "USER_LIST_FAILED", err.Error())
 		return
 	}
+	for index := range items {
+		items[index] = visibleUser(c, items[index])
+	}
 	utils.OK(c, utils.Page{Items: items, Total: total, Page: page, PageSize: pageSize})
 }
 
-// Detail loads a single C-end user by business ID.
+/**
+ * Detail 返回单个用户资料并应用手机号可见权限。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *UserController) Detail(c *gin.Context) {
 	user, err := ctl.app.Users.Find(c.Param("id"))
 	if err != nil {
 		utils.Fail(c, http.StatusNotFound, "USER_NOT_FOUND", "用户不存在")
 		return
 	}
-	utils.OK(c, user)
+	utils.OK(c, visibleUser(c, user))
 }
 
-// UpdateStatus enables or disables a C-end account.
+/**
+ * UpdateStatus 调整账号状态，禁用时注销其所有设备会话。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *UserController) UpdateStatus(c *gin.Context) {
 	var req updateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Status == "" {
@@ -73,10 +88,16 @@ func (ctl *UserController) UpdateStatus(c *gin.Context) {
 		utils.Fail(c, http.StatusBadRequest, "USER_UPDATE_FAILED", err.Error())
 		return
 	}
+	if req.Status == "disabled" {
+		ctl.app.Auth.Revoke("user", c.Param("id"), "")
+	}
 	utils.OK(c, gin.H{"ok": true})
 }
 
-// ResetPassword writes a new plaintext password for the selected C-end user.
+/**
+ * ResetPassword 修改用户的登录密码，要求该用户重新登录。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *UserController) ResetPassword(c *gin.Context) {
 	var req resetPasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Password == "" {
@@ -87,6 +108,7 @@ func (ctl *UserController) ResetPassword(c *gin.Context) {
 		utils.Fail(c, http.StatusBadRequest, "RESET_PASSWORD_FAILED", err.Error())
 		return
 	}
+	ctl.app.Auth.Revoke("user", c.Param("id"), "")
 	utils.OK(c, gin.H{"ok": true})
 }
 
@@ -106,7 +128,10 @@ func (ctl *UserController) Profile(c *gin.Context) {
 	utils.OK(c, user)
 }
 
-// UpdateProfile applies C-end self-service profile edits.
+/**
+ * UpdateProfile 保存用户资料，手机号变更后要求其他设备重新认证。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *UserController) UpdateProfile(c *gin.Context) {
 	auth := NewAuthController(ctl.app)
 	session, ok := auth.sessionFromHeader(c)
@@ -119,15 +144,21 @@ func (ctl *UserController) UpdateProfile(c *gin.Context) {
 		utils.Fail(c, http.StatusBadRequest, "INVALID_BODY", "请求参数格式不正确")
 		return
 	}
-	user, err := ctl.app.Users.UpdateProfile(session.ActorID, req.Phone, req.AvatarURL)
+	user, changedPhone, err := ctl.app.Users.UpdateProfile(session.ActorID, req.Phone, req.AvatarURL)
 	if err != nil {
 		utils.Fail(c, http.StatusBadRequest, "PROFILE_UPDATE_FAILED", err.Error())
 		return
 	}
+	if changedPhone {
+		ctl.app.Auth.Revoke("user", session.ActorID, session.Token)
+	}
 	utils.OK(c, user)
 }
 
-// ChangePassword verifies the current plaintext password before replacing it.
+/**
+ * ChangePassword 验证和修改密码，同时保留当前设备会话。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *UserController) ChangePassword(c *gin.Context) {
 	auth := NewAuthController(ctl.app)
 	session, ok := auth.sessionFromHeader(c)
@@ -144,21 +175,51 @@ func (ctl *UserController) ChangePassword(c *gin.Context) {
 		utils.Fail(c, http.StatusBadRequest, "CHANGE_PASSWORD_FAILED", "当前密码不正确")
 		return
 	}
+	ctl.app.Auth.Revoke("user", session.ActorID, session.Token)
 	utils.OK(c, gin.H{"ok": true})
 }
 
-// VisitorDevice creates or refreshes the anonymous visitor device record used
-// to connect pre-login browsing and later chat/login actions.
+/**
+ * VisitorDevice 刷新匿名设备，只有已验证会话可以关联用户。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *UserController) VisitorDevice(c *gin.Context) {
 	var req visitorDeviceRequest
-	if err := c.ShouldBindJSON(&req); err != nil || req.DeviceFingerprint == "" {
+	if err := c.ShouldBindJSON(&req); err != nil || !validVisitorDevice(req.DeviceFingerprint) {
 		utils.Fail(c, http.StatusBadRequest, "INVALID_BODY", "设备 ID 不能为空")
 		return
 	}
-	device, err := ctl.app.Users.TouchVisitor(req.DeviceFingerprint, req.UserID)
+	var userID string
+	if bearerToken(c) != "" {
+		session, ok := NewAuthController(ctl.app).sessionFromHeader(c)
+		if !ok || session.ActorType != "user" {
+			utils.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "登录已失效，请重新登录")
+			return
+		}
+		userID = session.ActorID
+	}
+	device, err := ctl.app.Users.TouchVisitor(req.DeviceFingerprint, userID, c.GetString("request_id"))
 	if err != nil {
 		utils.Fail(c, http.StatusBadRequest, "DEVICE_SAVE_FAILED", err.Error())
 		return
 	}
 	utils.OK(c, device)
+}
+
+/**
+ * visibleUser 掩码普通管理员查询结果中的手机号。
+ * @param c 当前后台请求上下文。
+ * @param user 需要展示的用户对象。
+ * @returns 按当前角色权限处理后的用户对象。
+ */
+func visibleUser(c *gin.Context, user models.User) models.User {
+	if currentSession(c).Role == "super_admin" || user.Phone == "" {
+		return user
+	}
+	if len(user.Phone) >= 7 {
+		user.Phone = user.Phone[:3] + "****" + user.Phone[len(user.Phone)-4:]
+	} else {
+		user.Phone = "****"
+	}
+	return user
 }

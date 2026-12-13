@@ -1,8 +1,11 @@
+/**
+ * 提供商品管理、公开展示和资料导入 HTTP 接口。
+ */
 package controllers
 
 import (
 	"net/http"
-	"path/filepath"
+	"product-gallery/models"
 
 	"product-gallery/services"
 	"product-gallery/utils"
@@ -34,10 +37,14 @@ func (ctl *ProductController) ClientList(c *gin.Context) {
 	ctl.list(c, false)
 }
 
-// list shares pagination logic while keeping admin/client visibility separate.
+/**
+ * list 根据路由受众和当前负责人查询商品分页。
+ * @param c 当前 Gin 请求上下文。
+ * @param admin 是否使用后台商品视图。
+ */
 func (ctl *ProductController) list(c *gin.Context, admin bool) {
 	page, pageSize, offset := utils.Pagination(c)
-	items, total, err := ctl.app.Products.List(admin, page, pageSize, offset)
+	items, total, err := ctl.app.Products.List(admin, adminOwnership(c), c.Query("keyword"), c.Query("status"), pageSize, offset)
 	if err != nil {
 		utils.Fail(c, http.StatusInternalServerError, "PRODUCT_LIST_FAILED", err.Error())
 		return
@@ -55,24 +62,39 @@ func (ctl *ProductController) ClientDetail(c *gin.Context) {
 	ctl.detail(c, false)
 }
 
-// detail centralizes product visibility and not-found handling.
+/**
+ * detail 查询可见商品，对公开页面附加实际咨询可用状态。
+ * @param c 当前 Gin 请求上下文。
+ * @param admin 是否使用后台商品视图。
+ */
 func (ctl *ProductController) detail(c *gin.Context, admin bool) {
-	product, err := ctl.app.Products.Find(c.Param("id"), admin)
+	product, err := ctl.app.Products.Find(c.Param("id"), admin, adminOwnership(c))
 	if err != nil {
 		utils.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "商品不存在或已下架")
 		return
 	}
-	utils.OK(c, product)
+	if admin {
+		utils.OK(c, product)
+		return
+	}
+	payload := struct {
+		models.Product
+		ChatAvailable bool `json:"chat_available"`
+	}{Product: product, ChatAvailable: ctl.app.Settings.ChatAvailable(product)}
+	utils.OK(c, payload)
 }
 
-// Create saves a draft product. Publishing is a separate explicit action.
+/**
+ * Create 以当前管理员的业务身份创建商品草稿。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *ProductController) Create(c *gin.Context) {
 	var req services.ProductInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.Fail(c, http.StatusBadRequest, "INVALID_BODY", "请求参数格式不正确")
 		return
 	}
-	product, err := ctl.app.Products.Create(req)
+	product, err := ctl.app.Products.Create(req, currentSession(c))
 	if err != nil {
 		utils.Fail(c, http.StatusBadRequest, "PRODUCT_CREATE_FAILED", err.Error())
 		return
@@ -80,14 +102,17 @@ func (ctl *ProductController) Create(c *gin.Context) {
 	utils.Created(c, product)
 }
 
-// Update applies partial product edits from the management form.
+/**
+ * Update 保存当前管理员负责的商品字段。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *ProductController) Update(c *gin.Context) {
-	var req services.ProductInput
+	var req services.ProductPatch
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.Fail(c, http.StatusBadRequest, "INVALID_BODY", "请求参数格式不正确")
 		return
 	}
-	product, err := ctl.app.Products.Update(c.Param("id"), req)
+	product, err := ctl.app.Products.Update(c.Param("id"), adminOwnership(c), req)
 	if err != nil {
 		utils.Fail(c, http.StatusBadRequest, "PRODUCT_UPDATE_FAILED", err.Error())
 		return
@@ -105,18 +130,25 @@ func (ctl *ProductController) Offline(c *gin.Context) {
 	ctl.setStatus(c, "offline")
 }
 
-// setStatus keeps status transitions small while services own the database call.
+/**
+ * setStatus 修改当前管理员可写商品的状态。
+ * @param c 当前 Gin 请求上下文。
+ * @param status 目标商品状态。
+ */
 func (ctl *ProductController) setStatus(c *gin.Context, status string) {
-	if err := ctl.app.Products.SetStatus(c.Param("id"), status); err != nil {
+	if err := ctl.app.Products.SetStatus(c.Param("id"), adminOwnership(c), status); err != nil {
 		utils.Fail(c, http.StatusBadRequest, "PRODUCT_STATUS_FAILED", err.Error())
 		return
 	}
 	utils.OK(c, gin.H{"ok": true})
 }
 
-// Delete performs a soft delete so existing chat/business history remains valid.
+/**
+ * Delete 软删除管理员可写的商品，历史会话仍可查阅。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *ProductController) Delete(c *gin.Context) {
-	if err := ctl.app.Products.SoftDelete(c.Param("id")); err != nil {
+	if err := ctl.app.Products.SoftDelete(c.Param("id"), adminOwnership(c)); err != nil {
 		utils.Fail(c, http.StatusBadRequest, "PRODUCT_DELETE_FAILED", err.Error())
 		return
 	}
@@ -137,21 +169,44 @@ func (ctl *ProductController) AssignOwner(c *gin.Context) {
 	utils.OK(c, gin.H{"ok": true})
 }
 
-// ConvertDocument stores the uploaded source document and returns starter
-// Markdown. Real Word/PDF parsing can be plugged into this endpoint later.
+/**
+ * ConvertDocument 解析已上传的资料并返回 Markdown，成功后才保存原文件。
+ * @param c 当前 Gin 请求上下文。
+ */
 func (ctl *ProductController) ConvertDocument(c *gin.Context) {
+	if _, err := ctl.app.Products.Find(c.Param("id"), true, adminOwnership(c)); err != nil {
+		utils.Fail(c, http.StatusNotFound, "PRODUCT_NOT_FOUND", "商品不存在或无权访问")
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, services.MaxDocumentBytes+(1<<20))
+	defer clearMultipart(c)
 	file, err := c.FormFile("file")
 	if err != nil {
 		utils.Fail(c, http.StatusBadRequest, "FILE_REQUIRED", "请上传文件")
 		return
 	}
-	userID := c.DefaultPostForm("user_id", "admin")
-	url, err := ctl.app.Uploads.Save(c, "document", userID, file)
+	markdown, err := services.ConvertDocument(c.Request.Context(), file)
+	if err != nil {
+		utils.Fail(c, http.StatusUnprocessableEntity, "DOCUMENT_CONVERSION_FAILED", err.Error())
+		return
+	}
+	url, err := ctl.app.Uploads.Save("document", currentSession(c).ActorID, file)
 	if err != nil {
 		utils.Fail(c, http.StatusBadRequest, "UPLOAD_FAILED", err.Error())
 		return
 	}
-	ext := filepath.Ext(file.Filename)
-	markdown := "已上传文档：" + file.Filename + "\n\n文件地址：" + url + "\n\n当前首期实现保留原文件并返回可编辑 Markdown，后续可在此处接入 " + ext + " 解析器。"
 	utils.OK(c, gin.H{"markdown": markdown, "file_url": url})
+}
+
+/**
+ * adminOwnership 返回普通管理员可访问数据的归属筛选。
+ * @param c 当前 Gin 请求上下文。
+ * @returns 普通管理员 ID，超级管理员和公开路由返回空串。
+ */
+func adminOwnership(c *gin.Context) string {
+	session := currentSession(c)
+	if session.ActorType == "admin" && session.Role != "super_admin" {
+		return session.ActorID
+	}
+	return ""
 }

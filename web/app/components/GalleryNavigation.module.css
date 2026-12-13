@@ -1,0 +1,115 @@
+/** 展厅页面级导航，窄屏下让常用入口完整换行。 */
+
+.header {
+  border-bottom: 1px solid var(--line);
+  background: var(--background);
+}
+
+.skipLink {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent-dark);
+  transform: translateY(-150%);
+}
+
+.skipLink:focus-visible {
+  transform: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100% - 64px, 1280px);
+  min-height: 76px;
+  margin-inline: auto;
+  gap: 12px 24px;
+}
+
+.brand,
+.nav,
+.navLink,
+.account {
+  display: flex;
+  align-items: center;
+}
+
+.brand {
+  min-height: 44px;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  color: var(--foreground);
+  gap: 11px;
+}
+
+.mark {
+  display: grid;
+  border-radius: 8px;
+  background: var(--foreground);
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+  color: var(--surface);
+  place-items: center;
+}
+
+.nav {
+  gap: clamp(10px, 2.5vw, 34px);
+}
+
+.navLink,
+.account {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--muted);
+  gap: 7px;
+}
+
+.navLink[aria-current="page"],
+.navLink:hover,
+.account:hover {
+  color: var(--accent-dark);
+}
+
+.account {
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--foreground);
+}
+
+.account[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+
+@media (width <= 640px) {
+  .bar {
+    flex-wrap: wrap;
+    width: calc(100% - 32px);
+    padding-block: 9px;
+    gap: 2px 16px;
+  }
+
+  .nav {
+    gap: 14px;
+  }
+}
+
+@media (width <= 440px) {
+  .nav {
+    width: 100%;
+  }
+
+  .account {
+    margin-inline-start: auto;
+  }
+}

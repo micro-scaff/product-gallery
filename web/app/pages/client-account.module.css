@@ -1,0 +1,173 @@
+/** 展厅账户页面的版式、表单及操作反馈。 */
+
+.page {
+  flex: 1;
+}
+
+.login,
+.profile {
+  width: min(100% - 64px, 1100px);
+  margin-inline: auto;
+  padding-block: clamp(38px, 7vw, 90px);
+}
+
+.login {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(36px, 8vw, 108px);
+}
+
+.intro {
+  max-width: 34rem;
+}
+
+.brandMark {
+  display: inline-block;
+  margin-bottom: 20px;
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--accent-dark);
+}
+
+.intro h1,
+.profile h1 {
+  margin: 0 0 12px;
+  line-height: 1.12;
+  font-size: clamp(38px, 6vw, 68px);
+  font-weight: 780;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+
+.intro p,
+.section p {
+  line-height: 1.65;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.back,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.back {
+  display: inline-flex;
+  min-height: 44px;
+  font-weight: 650;
+  color: var(--accent-dark);
+}
+
+.panel,
+.section {
+  padding: clamp(22px, 4vw, 39px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.panel h2,
+.section h2 {
+  margin: 0 0 24px;
+  font-size: 24px;
+  font-weight: 730;
+  color: var(--foreground);
+}
+
+.feedback {
+  margin-bottom: 18px;
+}
+
+.captcha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block: -12px 17px;
+  color: var(--muted);
+}
+
+.captcha img {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  width: 126px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.profile {
+  width: min(100% - 64px, 960px);
+}
+
+.profileHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-bottom: 25px;
+}
+
+.profileHeader h1 {
+  margin-bottom: 0;
+}
+
+.profileSections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.profileSections[hidden] {
+  display: none;
+}
+
+.avatar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.avatarInfo {
+  min-width: 0;
+}
+
+.avatarInfo small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.section button,
+.panel button {
+  min-height: 44px;
+}
+
+@media (width <= 740px) {
+  .login,
+  .profile {
+    width: calc(100% - 32px);
+  }
+
+  .login,
+  .profileSections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login {
+    gap: 20px;
+  }
+
+  .brandMark {
+    margin-bottom: 10px;
+  }
+}

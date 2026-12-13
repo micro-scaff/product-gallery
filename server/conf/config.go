@@ -1,3 +1,6 @@
+/**
+ * 加载服务端应用、数据库、初始管理员和 Flow Talk 配置。
+ */
 package conf
 
 import (
@@ -13,9 +16,10 @@ import (
 // concrete, this struct can be filled from environment variables or a config
 // file without changing controllers or services.
 type Config struct {
-	App      AppConfig
-	Database DatabaseConfig
-	FlowTalk FlowTalkConfig
+	App        AppConfig
+	Database   DatabaseConfig
+	SuperAdmin SuperAdminConfig
+	FlowTalk   FlowTalkConfig
 }
 
 // AppConfig controls the HTTP server.
@@ -32,6 +36,11 @@ type DatabaseConfig struct {
 	Database string
 }
 
+type SuperAdminConfig struct {
+	Username string
+	Password string
+}
+
 // FlowTalkConfig stores the minimal external identity settings used by the
 // token placeholder endpoint. Real Flow Talk verification can later reuse the
 // same provider value.
@@ -41,9 +50,20 @@ type FlowTalkConfig struct {
 	DemoPeerAccessToken string
 }
 
-// Load returns the confirmed first-stage local configuration.
+/**
+ * Load 加载项目配置及当前进程的数据库和初始管理员覆盖项。
+ * @returns 可用于本次服务启动的配置。
+ */
 func Load() Config {
 	fileValues := readAppINI("conf/app.ini")
+	dbPassword, hasDBPassword := os.LookupEnv("PRODUCT_GALLERY_DB_PASSWORD")
+	if !hasDBPassword {
+		dbPassword = fileValues["database.password"]
+	}
+	adminPassword, hasAdminPassword := os.LookupEnv("PRODUCT_GALLERY_ADMIN_PASSWORD")
+	if !hasAdminPassword {
+		adminPassword = firstNonEmpty(fileValues["super_admin.password"], "product-gallery")
+	}
 	config := Config{
 		App: AppConfig{
 			// 8080 is reserved by the local flow-talk-server. Product Gallery
@@ -53,11 +73,15 @@ func Load() Config {
 			Port: firstNonEmpty(os.Getenv("APP_PORT"), firstNonEmpty(fileValues["app.port"], "18080")),
 		},
 		Database: DatabaseConfig{
-			Host:     firstNonEmpty(fileValues["database.host"], "127.0.0.1"),
-			Port:     firstNonEmpty(fileValues["database.port"], "3306"),
-			Username: firstNonEmpty(fileValues["database.username"], "root"),
-			Password: firstNonEmpty(fileValues["database.password"], "admin"),
-			Database: firstNonEmpty(fileValues["database.database"], "product_gallery"),
+			Host:     firstNonEmpty(os.Getenv("PRODUCT_GALLERY_DB_HOST"), firstNonEmpty(fileValues["database.host"], "127.0.0.1")),
+			Port:     firstNonEmpty(os.Getenv("PRODUCT_GALLERY_DB_PORT"), firstNonEmpty(fileValues["database.port"], "3306")),
+			Username: firstNonEmpty(os.Getenv("PRODUCT_GALLERY_DB_USER"), firstNonEmpty(fileValues["database.username"], "root")),
+			Password: dbPassword,
+			Database: firstNonEmpty(os.Getenv("PRODUCT_GALLERY_DB_NAME"), firstNonEmpty(fileValues["database.database"], "product-gallery")),
+		},
+		SuperAdmin: SuperAdminConfig{
+			Username: firstNonEmpty(fileValues["super_admin.username"], "admin"),
+			Password: adminPassword,
 		},
 		FlowTalk: FlowTalkConfig{
 			Provider:            firstNonEmpty(fileValues["flow_talk.provider"], "demo"),

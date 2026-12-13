@@ -1,3 +1,6 @@
+/**
+ * 注册公开浏览、账号和管理后台路由及其业务权限。
+ */
 package routers
 
 import (
@@ -6,8 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Register mounts every route in one place. Controllers remain small and the
-// API surface can be compared directly with IMPLEMENTATION.md.
+/**
+ * Register 将 Gin 路由连接到控制器及适用的会话校验。
+ * @param r Gin 路由引擎。
+ * @param app 应用配置和业务服务。
+ */
 func Register(r *gin.Engine, app *controllers.AppContext) {
 	// Controllers are created once and reused by route handlers. They are light
 	// wrappers around services, so keeping them here makes the route map compact.
@@ -27,36 +33,36 @@ func Register(r *gin.Engine, app *controllers.AppContext) {
 
 	api := r.Group("/api")
 	{
-		// Management routes are grouped under /api/admin. The frontend performs
-		// most role-based page gating in the first stage, while critical writes
-		// still keep basic parameter and business validation server-side.
 		admin := api.Group("/admin")
 		{
 			admin.POST("/auth/login", auth.AdminLogin)
 			admin.POST("/auth/logout", auth.AdminLogout)
+			admin.Use(auth.RequireSession("admin"))
 			admin.GET("/auth/me", auth.AdminMe)
-			admin.GET("/admins", admins.List)
-			admin.POST("/admins", admins.Create)
-			admin.PATCH("/admins/:id", admins.Update)
-			admin.POST("/admins/:id/reset-password", admins.ResetPassword)
+			admin.GET("/admins", auth.RequireSuperAdmin, admins.List)
+			admin.POST("/admins", auth.RequireSuperAdmin, app.Audit("admin_create", "admin"), admins.Create)
+			admin.PATCH("/admins/:id", auth.RequireSuperAdmin, app.Audit("admin_update", "admin"), admins.Update)
+			admin.POST("/admins/:id/reset-password", auth.RequireSuperAdmin, app.Audit("admin_reset_password", "admin"), admins.ResetPassword)
 			admin.GET("/users", users.List)
 			admin.GET("/users/:id", users.Detail)
-			admin.PATCH("/users/:id", users.UpdateStatus)
-			admin.POST("/users/:id/reset-password", users.ResetPassword)
+			admin.PATCH("/users/:id", app.Audit("user_status", "user"), users.UpdateStatus)
+			admin.POST("/users/:id/reset-password", app.Audit("user_reset_password", "user"), users.ResetPassword)
 			admin.GET("/products", products.AdminList)
 			admin.POST("/products", products.Create)
 			admin.GET("/products/:id", products.AdminDetail)
 			admin.PATCH("/products/:id", products.Update)
-			admin.POST("/products/:id/publish", products.Publish)
-			admin.POST("/products/:id/offline", products.Offline)
-			admin.DELETE("/products/:id", products.Delete)
-			admin.POST("/products/:id/assign-owner", products.AssignOwner)
-			admin.POST("/products/:id/convert-document", products.ConvertDocument)
-			admin.GET("/settings/chat", settings.Chat)
-			admin.PATCH("/settings/chat", settings.UpdateChat)
+			admin.POST("/products/:id/publish", app.Audit("product_publish", "product"), products.Publish)
+			admin.POST("/products/:id/offline", app.Audit("product_offline", "product"), products.Offline)
+			admin.DELETE("/products/:id", app.Audit("product_delete", "product"), products.Delete)
+			admin.POST("/products/:id/assign-owner", auth.RequireSuperAdmin, app.Audit("product_assign_owner", "product"), products.AssignOwner)
+			admin.POST("/products/:id/convert-document", app.Audit("document_convert", "product"), products.ConvertDocument)
+			admin.GET("/settings/chat", auth.RequireSuperAdmin, settings.Chat)
+			admin.PATCH("/settings/chat", auth.RequireSuperAdmin, app.Audit("chat_policy", "setting"), settings.UpdateChat)
 			admin.GET("/chats", chats.List)
-			admin.GET("/chats/:id", chats.Detail)
-			admin.POST("/chats/:id/transfer", chats.Transfer)
+			admin.GET("/chats/:id", chats.AdminDetail)
+			admin.POST("/chats/:id/transfer", auth.RequireSuperAdmin, app.Audit("chat_transfer", "chat"), chats.Transfer)
+			admin.GET("/chats/:id/messages", chats.AdminMessages)
+			admin.POST("/chats/:id/messages", chats.SendAdminMessage)
 			admin.POST("/chats/:id/read", chats.MarkRead)
 			admin.POST("/flow-talk/token", auth.FlowTalkToken)
 			admin.POST("/uploads", uploads.Upload)
@@ -71,17 +77,18 @@ func Register(r *gin.Engine, app *controllers.AppContext) {
 			client.GET("/captcha", auth.Captcha)
 			client.POST("/auth/login", auth.ClientLogin)
 			client.POST("/auth/logout", auth.ClientLogout)
-			client.GET("/auth/me", auth.ClientMe)
+			client.GET("/auth/me", auth.RequireSession("user"), auth.ClientMe)
 			client.GET("/products", products.ClientList)
 			client.GET("/products/:id", products.ClientDetail)
-			client.GET("/profile", users.Profile)
-			client.PATCH("/profile", users.UpdateProfile)
-			client.POST("/profile/change-password", users.ChangePassword)
+			client.GET("/profile", auth.RequireSession("user"), users.Profile)
+			client.PATCH("/profile", auth.RequireSession("user"), users.UpdateProfile)
+			client.POST("/profile/change-password", auth.RequireSession("user"), users.ChangePassword)
 			client.POST("/products/:id/chat", chats.CreateForProduct)
 			client.POST("/products/:id/chat/messages", chats.SendForProduct)
-			client.GET("/chats/:id", chats.Detail)
+			client.GET("/chats/:id", chats.ClientDetail)
+			client.GET("/chats/:id/messages", chats.ClientMessages)
 			client.POST("/flow-talk/token", auth.FlowTalkToken)
-			client.POST("/uploads", uploads.Upload)
+			client.POST("/uploads", auth.RequireSession("user"), uploads.Upload)
 		}
 	}
 }

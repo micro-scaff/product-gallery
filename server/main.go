@@ -1,7 +1,14 @@
+/**
+ * 启动 Product Gallery HTTP 服务和受限的 PDF 转换进程。
+ */
 package main
 
 import (
+	"bytes"
+	"fmt"
+	"io"
 	"log"
+	"os"
 
 	"product-gallery/conf"
 	"product-gallery/controllers"
@@ -13,7 +20,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+/**
+ * main 根据启动参数执行转换，或装配并运行 Gin 业务服务。
+ */
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--convert-pdf" {
+		if err := convertPDF(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	// Load local configuration first so database, uploads and Flow Talk settings
 	// are available before controllers are constructed.
 	config := conf.Load()
@@ -51,4 +68,21 @@ func main() {
 	if err := r.Run(":" + config.App.Port); err != nil {
 		log.Fatal("start server failed: ", err)
 	}
+}
+
+/**
+ * convertPDF 通过标准输入接收 PDF，并将提取出的 Markdown 写到标准输出。
+ * @returns 输入超限、解析失败或输出错误。
+ */
+func convertPDF() error {
+	file, err := io.ReadAll(io.LimitReader(os.Stdin, services.MaxDocumentBytes+1))
+	if err != nil || int64(len(file)) > services.MaxDocumentBytes {
+		return fmt.Errorf("PDF 文件无法读取或大于 20 MB")
+	}
+	markdown, err := services.ExtractPDF(bytes.NewReader(file), int64(len(file)))
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprint(os.Stdout, markdown)
+	return err
 }

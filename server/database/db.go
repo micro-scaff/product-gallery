@@ -1,3 +1,6 @@
+/**
+ * 连接项目 MySQL，维护数据表和首个管理员及系统设置。
+ */
 package database
 
 import (
@@ -11,7 +14,11 @@ import (
 	"gorm.io/gorm"
 )
 
-// Connect opens the local MySQL database and runs the first-stage migrations.
+/**
+ * Connect 打开项目数据库并应用首期迁移。
+ * @param config 本次服务启动的数据库及初始管理员配置。
+ * @returns 可用的数据库连接和连接、迁移或初始化错误。
+ */
 func Connect(config conf.Config) (*gorm.DB, error) {
 	// GORM receives a DSN from conf so credentials stay outside controllers.
 	db, err := gorm.Open(mysql.Open(config.Database.DSN()), &gorm.Config{})
@@ -31,24 +38,30 @@ func Connect(config conf.Config) (*gorm.DB, error) {
 	); err != nil {
 		return nil, err
 	}
-	if err := seedDefaults(db); err != nil {
+	if err := seedDefaults(db, config.SuperAdmin); err != nil {
 		return nil, err
 	}
 	return db, nil
 }
 
-// seedDefaults ensures a fresh database can boot immediately with the known
-// super admin and a global chat switch.
-func seedDefaults(db *gorm.DB) error {
+/**
+ * seedDefaults 只在缺少初始记录时建立超级管理员和全局聊天配置。
+ * @param db 已迁移的项目数据库。
+ * @param superAdmin 初始管理员账号与密码。已有管理员保留原配置。
+ * @returns 初始化写入错误，记录已存在或初始化成功时返回 nil。
+ */
+func seedDefaults(db *gorm.DB, superAdmin conf.SuperAdminConfig) error {
 	var admin models.Admin
 	err := db.Where("role = ?", "super_admin").First(&admin).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		// Password is intentionally stored as plaintext per business requirement.
+		if superAdmin.Username == "" || superAdmin.Password == "" {
+			return errors.New("首次启动必须配置超级管理员账号和密码")
+		}
 		admin = models.Admin{
 			ID:       utils.NewID("adm"),
 			Role:     "super_admin",
-			Username: "admin",
-			Password: "product-gallery",
+			Username: superAdmin.Username,
+			Password: superAdmin.Password,
 			Status:   "active",
 		}
 		if err := db.Create(&admin).Error; err != nil {

@@ -1,85 +1,109 @@
+/**
+ * 管理后台会话核验和路径权限入口。
+ */
 "use client";
 
-import { Button, Result } from "antd";
-import Link from "next/link";
+import { Alert, Button, Result, Skeleton } from "antd";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { authApi, type AdminRole } from "../api";
-import {
-  canAccessAdminPath,
-  clearStoredAdminAuth,
-  getStoredAdminAuth,
-  type StoredAdminAuth,
-} from "../request/session";
+import { RequestError } from "../request";
+import { canAccessAdminPath, clearStoredAdminAuth, getStoredAdminAuth } from "../request/session";
 
-// AdminGate is a light client-side guard for the first-stage implementation.
-// It matches the current requirement: admin modules are shown by login role,
-// while most hard authorization stays intentionally simple on the backend.
+/**
+ * 核验本地登录凭证，并按服务端返回的角色限制后台页面。
+ * @param props 受保护的页面内容。
+ * @returns 加载状态、错误反馈或获准访问的页面。
+ */
 export function AdminGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [auth, setAuth] = useState<StoredAdminAuth | null>(null);
-  const [ready, setReady] = useState(false);
+  const [role, setRole] = useState<AdminRole | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    // The guard must read browser-only localStorage after hydration before it
-    // can decide whether to render protected admin content or redirect.
     let cancelled = false;
 
+    /**
+     * 向业务服务验证管理会话。
+     * @returns 核验结束时兑现。
+     */
     async function verifyStoredSession() {
-      // Move localStorage reads and state updates out of the synchronous effect
-      // body so React's set-state-in-effect rule stays happy.
-      await Promise.resolve();
-      const storedAuth = getStoredAdminAuth();
-      if (!storedAuth) {
-        if (!cancelled) {
-          setAuth(null);
-          setReady(true);
-          router.replace("/");
-        }
+      if (!getStoredAdminAuth()) {
+        router.replace("/admin/login");
         return;
       }
-
       try {
-        await authApi.adminMe();
+        const session = await authApi.adminMe();
         if (!cancelled) {
-          setAuth(storedAuth);
-          setReady(true);
+          setRole(session.role);
         }
-      } catch {
-        if (!cancelled) {
+      } catch (failure) {
+        if (cancelled) {
+          return;
+        }
+        if (failure instanceof RequestError && failure.status === 401) {
           clearStoredAdminAuth();
-          setAuth(null);
-          setReady(true);
-          router.replace("/");
+          router.replace("/admin/login");
+          return;
         }
+        setError(failure instanceof Error ? failure.message : "无法确认管理会话");
       }
     }
 
     void verifyStoredSession();
-
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [attempt, router]);
 
-  if (!ready) {
-    return null;
+  if (error) {
+    return (
+      <main className="workspace">
+        <Alert
+          type="error"
+          title="无法访问管理服务"
+          description={error}
+          action={
+            <Button
+              onClick={() => {
+                setError("");
+                setAttempt(value => value + 1);
+              }}>
+              重试
+            </Button>
+          }
+        />
+      </main>
+    );
   }
 
-  const role = auth?.session.role ?? null;
+  if (!role) {
+    return (
+      <main
+        className="workspace"
+        aria-busy="true"
+        aria-label="正在核验管理会话">
+        <Skeleton active />
+      </main>
+    );
+  }
+
   if (!canAccessAdminPath(pathname, role)) {
     return (
       <main className="workspace">
         <Result
           status="403"
           title="无权限访问"
-          subTitle={`${roleLabel(role)}暂不能访问当前管理模块。`}
+          subTitle="当前管理员角色无法访问此模块。"
           extra={
-            <Link href="/admin/products">
-              <Button type="primary">返回商品管理</Button>
-            </Link>
+            <Button
+              type="primary"
+              href="/admin/products">
+              返回商品管理
+            </Button>
           }
         />
       </main>
@@ -87,15 +111,4 @@ export function AdminGate({ children }: { children: ReactNode }) {
   }
 
   return <>{children}</>;
-}
-
-// roleLabel turns compact API role values into user-facing Chinese copy.
-function roleLabel(role: AdminRole | null) {
-  if (role === "super_admin") {
-    return "超级管理员";
-  }
-  if (role === "admin") {
-    return "普通管理员";
-  }
-  return "未登录用户";
 }

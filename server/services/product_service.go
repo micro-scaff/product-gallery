@@ -1,130 +1,275 @@
+/**
+ * 处理商品查询、草稿、负责人和生命周期规则。
+ */
 package services
 
 import (
+	"encoding/json"
+	"errors"
+	"strings"
 	"time"
 
 	"product-gallery/models"
 	"product-gallery/utils"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ProductService struct {
 	db *gorm.DB
 }
 
-// NewProductService receives the shared database connection.
+type ProductInput struct {
+	Title        string        `json:"title"`
+	Summary      string        `json:"summary"`
+	Price        *models.Money `json:"price"`
+	CoverURL     string        `json:"cover_url"`
+	DetailMD     string        `json:"detail_md"`
+	OwnerAdminID string        `json:"owner_admin_id"`
+	ChatPolicy   string        `json:"chat_policy"`
+}
+
+type ProductPatch struct {
+	Title      *string         `json:"title"`
+	Summary    *string         `json:"summary"`
+	Price      json.RawMessage `json:"price"`
+	CoverURL   *string         `json:"cover_url"`
+	DetailMD   *string         `json:"detail_md"`
+	ChatPolicy *string         `json:"chat_policy"`
+}
+
+/**
+ * NewProductService 创建商品服务。
+ * @param db 项目的共享数据库连接。
+ * @returns 商品服务实例。
+ */
 func NewProductService(db *gorm.DB) *ProductService {
 	return &ProductService{db: db}
 }
 
-// ProductInput is shared by create/update endpoints. Pointer price lets the
-// service distinguish "not provided" from an explicit zero price.
-type ProductInput struct {
-	Title        string   `json:"title"`
-	Summary      string   `json:"summary"`
-	Price        *float64 `json:"price"`
-	CoverURL     string   `json:"cover_url"`
-	DetailMD     string   `json:"detail_md"`
-	OwnerAdminID string   `json:"owner_admin_id"`
-	ChatPolicy   string   `json:"chat_policy"`
-	CreatedBy    string   `json:"created_by"`
-}
-
-// List applies different visibility rules for admin and C-end callers.
-func (s *ProductService) List(admin bool, page int, pageSize int, offset int) ([]models.Product, int64, error) {
-	var products []models.Product
+/**
+ * List 查询可见商品并支持管理列表筛选。
+ * @param admin 是否使用后台可见性。
+ * @param ownerID 普通管理员的业务 ID，超级管理员传空。
+ * @param keyword 搜索标题、简介或商品 ID 的关键词。
+ * @param status 后台商品状态筛选项。
+ * @param pageSize 每页记录数。
+ * @param offset 跳过的记录数。
+ * @returns 商品、分页总条数及查询错误。
+ */
+func (s *ProductService) List(admin bool, ownerID string, keyword string, status string, pageSize int, offset int) ([]models.Product, int64, error) {
+	products := make([]models.Product, 0)
 	var total int64
-	query := s.db.Model(&models.Product{}).Where("status <> ?", "deleted")
-	if !admin {
-		query = query.Where("status = ?", "published")
+	query := productScope(s.db.Model(&models.Product{}), admin, ownerID)
+	if admin && status != "" {
+		query = query.Where("status = ?", status)
+	}
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		like := "%" + keyword + "%"
+		query = query.Where("title LIKE ? OR summary LIKE ? OR id = ?", like, like, keyword)
 	}
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	err := query.Order("updated_at desc").Limit(pageSize).Offset(offset).Find(&products).Error
+	err := query.Order("updated_at desc, id asc").Limit(pageSize).Offset(offset).Find(&products).Error
 	return products, total, err
 }
 
-// Find enforces the same visibility rule for detail pages.
-func (s *ProductService) Find(id string, admin bool) (models.Product, error) {
+/**
+ * Find 按受众查询一件可见商品。
+ * @param id 商品业务 ID。
+ * @param admin 是否允许查看非公开商品。
+ * @param ownerID 普通管理员的业务 ID，公开和超级管理员查询时传空。
+ * @returns 商品记录和查询错误。
+ */
+func (s *ProductService) Find(id string, admin bool, ownerID string) (models.Product, error) {
 	var product models.Product
-	query := s.db.Where("id = ? AND status <> ?", id, "deleted")
-	if !admin {
-		query = query.Where("status = ?", "published")
-	}
-	err := query.First(&product).Error
+	err := productScope(s.db, admin, ownerID).First(&product, "id = ?", id).Error
 	return product, err
 }
 
-// Create starts every product as a draft so publishing remains deliberate.
-func (s *ProductService) Create(input ProductInput) (models.Product, error) {
-	chatPolicy := input.ChatPolicy
-	if chatPolicy == "" {
-		// "inherit" lets global chat settings control the product until a manager
-		// chooses an explicit product-level policy.
-		chatPolicy = "inherit"
-	}
-	product := models.Product{
-		ID:           utils.NewID("prd"),
-		Title:        input.Title,
-		Summary:      input.Summary,
-		Price:        input.Price,
-		CoverURL:     input.CoverURL,
-		DetailMD:     input.DetailMD,
-		OwnerAdminID: input.OwnerAdminID,
-		Status:       "draft",
-		ChatPolicy:   chatPolicy,
-		CreatedBy:    input.CreatedBy,
-	}
-	return product, s.db.Create(&product).Error
+/**
+ * FindForHistory 查询仍关联历史会话的商品，包括已下架和删除的商品。
+ * @param id 商品业务 ID。
+ * @returns 商品记录和查询错误。
+ */
+func (s *ProductService) FindForHistory(id string) (models.Product, error) {
+	var product models.Product
+	err := s.db.First(&product, "id = ?", id).Error
+	return product, err
 }
 
-// Update is partial: empty strings mean "keep current value" for text fields.
-func (s *ProductService) Update(id string, input ProductInput) (models.Product, error) {
-	product, err := s.Find(id, true)
-	if err != nil {
+/**
+ * Create 以登录账号作为创建人，新建商品草稿。
+ * @param input 用户提交的商品字段。
+ * @param session 已验证的管理员会话。
+ * @returns 草稿记录、负责人校验错误或写入错误。
+ */
+func (s *ProductService) Create(input ProductInput, session Session) (models.Product, error) {
+	product := models.Product{
+		ID: utils.NewID("prd"), Title: strings.TrimSpace(input.Title), Summary: input.Summary,
+		Price: input.Price, CoverURL: input.CoverURL, DetailMD: input.DetailMD,
+		OwnerAdminID: input.OwnerAdminID, Status: "draft", ChatPolicy: input.ChatPolicy, CreatedBy: session.ActorID,
+	}
+	if product.ChatPolicy == "" {
+		product.ChatPolicy = "inherit"
+	}
+	if session.Role != "super_admin" {
+		product.OwnerAdminID = session.ActorID
+	}
+	if err := validateProduct(product); err != nil {
 		return product, err
 	}
-	if input.Title != "" {
-		product.Title = input.Title
-	}
-	if input.Summary != "" {
-		product.Summary = input.Summary
-	}
-	if input.Price != nil {
-		product.Price = input.Price
-	}
-	if input.CoverURL != "" {
-		product.CoverURL = input.CoverURL
-	}
-	if input.DetailMD != "" {
-		product.DetailMD = input.DetailMD
-	}
-	if input.OwnerAdminID != "" {
-		product.OwnerAdminID = input.OwnerAdminID
-	}
-	if input.ChatPolicy != "" {
-		product.ChatPolicy = input.ChatPolicy
-	}
-	return product, s.db.Save(&product).Error
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if product.OwnerAdminID != "" {
+			if err := lockActiveAdmin(tx, product.OwnerAdminID, "admin"); err != nil {
+				return err
+			}
+		}
+		return tx.Create(&product).Error
+	})
+	return product, err
 }
 
-// SetStatus handles publish/offline state changes.
-func (s *ProductService) SetStatus(id string, status string) error {
-	return s.db.Model(&models.Product{}).Where("id = ?", id).Update("status", status).Error
+/**
+ * Update 保存商品不同字段的显式修改，允许清除可选字段。
+ * @param id 商品业务 ID。
+ * @param ownerID 普通管理员业务 ID，超级管理员传空。
+ * @param patch 管理员明确提交的更新字段。
+ * @returns 保存后的商品和错误。
+ */
+func (s *ProductService) Update(id string, ownerID string, patch ProductPatch) (models.Product, error) {
+	return s.change(id, ownerID, func(product *models.Product) error {
+		if patch.Title != nil {
+			product.Title = strings.TrimSpace(*patch.Title)
+		}
+		if patch.Summary != nil {
+			product.Summary = *patch.Summary
+		}
+		if patch.Price != nil && json.Unmarshal(patch.Price, &product.Price) != nil {
+			return errors.New("价格需要是有效数字或留空")
+		}
+		if patch.CoverURL != nil {
+			product.CoverURL = *patch.CoverURL
+		}
+		if patch.DetailMD != nil {
+			product.DetailMD = *patch.DetailMD
+		}
+		if patch.ChatPolicy != nil {
+			product.ChatPolicy = *patch.ChatPolicy
+		}
+		return validateProduct(*product)
+	})
 }
 
-// SoftDelete marks the product deleted while preserving related rows.
-func (s *ProductService) SoftDelete(id string) error {
-	now := time.Now()
-	return s.db.Model(&models.Product{}).Where("id = ?", id).Updates(map[string]any{
-		"status":     "deleted",
-		"deleted_at": &now,
-	}).Error
+/**
+ * SetStatus 切换商品上架或下架，并核对上架所需信息。
+ * @param id 商品业务 ID。
+ * @param ownerID 普通管理员业务 ID，超级管理员传空。
+ * @param status 目标状态，支持 published 或 offline。
+ * @returns 状态、必填字段或写入失败时的错误。
+ */
+func (s *ProductService) SetStatus(id string, ownerID string, status string) error {
+	_, err := s.change(id, ownerID, func(product *models.Product) error {
+		product.Status = status
+		return validateProduct(*product)
+	})
+	return err
 }
 
-// AssignOwner stores the default receiver admin for new consultations.
+/**
+ * SoftDelete 记录删除时间并从商品列表隐藏该条目，保留历史关系。
+ * @param id 商品业务 ID。
+ * @param ownerID 普通管理员业务 ID，超级管理员传空。
+ * @returns 商品不存在、越权或写入失败时的错误。
+ */
+func (s *ProductService) SoftDelete(id string, ownerID string) error {
+	_, err := s.change(id, ownerID, func(product *models.Product) error {
+		now := time.Now()
+		product.Status = "deleted"
+		product.DeletedAt = &now
+		return nil
+	})
+	return err
+}
+
+/**
+ * AssignOwner 将商品交给启用的普通管理员。
+ * @param id 商品业务 ID。
+ * @param ownerAdminID 新负责人的管理员 ID。
+ * @returns 商品或管理员不可用时的错误。
+ */
 func (s *ProductService) AssignOwner(id string, ownerAdminID string) error {
-	return s.db.Model(&models.Product{}).Where("id = ?", id).Update("owner_admin_id", ownerAdminID).Error
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockActiveAdmin(tx, ownerAdminID, "admin"); err != nil {
+			return err
+		}
+		result := productScope(tx.Model(&models.Product{}), true, "").Where("id = ?", id).Update("owner_admin_id", ownerAdminID)
+		if result.Error == nil && result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return result.Error
+	})
+}
+
+/**
+ * change 在锁定可写商品的事务内运行一次业务修改。
+ * @param id 商品业务 ID。
+ * @param ownerID 普通管理员业务 ID，超级管理员传空。
+ * @param modify 对商品记录应用业务变更的函数。
+ * @returns 事务中的最终商品与执行错误。
+ */
+func (s *ProductService) change(id string, ownerID string, modify func(*models.Product) error) (models.Product, error) {
+	var product models.Product
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		query := productScope(tx.Clauses(clause.Locking{Strength: "UPDATE"}), true, ownerID)
+		if err := query.First(&product, "id = ?", id).Error; err != nil {
+			return err
+		}
+		if err := modify(&product); err != nil {
+			return err
+		}
+		return tx.Save(&product).Error
+	})
+	return product, err
+}
+
+/**
+ * productScope 根据客户端和商品归属收敛可见记录。
+ * @param query 当前查询。
+ * @param admin 是否使用后台视图。
+ * @param ownerID 若非空则将查询限制到该负责人的记录。
+ * @returns 带商品可见性条件的查询。
+ */
+func productScope(query *gorm.DB, admin bool, ownerID string) *gorm.DB {
+	if !admin {
+		return query.Where("status = ?", "published")
+	}
+	query = query.Where("status <> ?", "deleted")
+	if ownerID != "" {
+		query = query.Where("owner_admin_id = ?", ownerID)
+	}
+	return query
+}
+
+/**
+ * validateProduct 校验金额精度、聊天枚举和上架必填字段。
+ * @param product 编辑或上架后的完整商品记录。
+ * @returns 商品信息不满足业务约束时返回错误。
+ */
+func validateProduct(product models.Product) error {
+	if strings.TrimSpace(product.Title) == "" {
+		return errors.New("请输入商品标题")
+	}
+	if product.ChatPolicy != "inherit" && product.ChatPolicy != "enabled" && product.ChatPolicy != "disabled" {
+		return errors.New("不支持此商品聊天设置")
+	}
+	if product.Price != nil && (*product.Price < 0 || *product.Price > models.MaxMoneyCents) {
+		return errors.New("价格须为有效的非负金额")
+	}
+	if product.Status == "published" && (strings.TrimSpace(product.Summary) == "" || strings.TrimSpace(product.DetailMD) == "") {
+		return errors.New("上架商品前请填写简介和详情")
+	}
+	return nil
 }

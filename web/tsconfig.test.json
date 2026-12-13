@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["../__test__/web/**/*.js", "../__test__/web/**/*.jsx", "../__test__/web/**/*.ts", "../__test__/web/**/*.tsx"]
+}

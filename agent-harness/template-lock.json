@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "templateId": "project-agent-generator",
+  "version": "1.8.0",
+  "applied": [
+    "1.0.0:project-entry",
+    "1.0.0:harness-structure",
+    "1.0.0:development-workflow",
+    "1.0.0:codex-publication",
+    "1.0.0:task-recovery",
+    "1.0.0:verification-workflow",
+    "1.0.0:go-rules",
+    "1.0.0:frontend-rules",
+    "1.1.0:tester-role",
+    "1.2.0:development-workflow",
+    "1.3.0:requirements-documentation",
+    "1.4.0:frontend-rules",
+    "1.4.0:go-rules",
+    "1.4.0:verification-workflow",
+    "1.5.0:tester-role",
+    "1.5.0:verification-workflow",
+    "1.5.0:frontend-rules",
+    "1.5.0:go-rules",
+    "1.6.0:requirements-documentation",
+    "1.7.0:design-documentation",
+    "1.7.0:project-materials-index",
+    "1.8.0:generated-skill-language",
+    "1.8.0:frontend-rules"
+  ],
+  "assets": {
+    "go-check-parser": {
+      "path": "agent-harness/scripts/go-comment-checker.go.txt",
+      "sha256": "13f50e129c9a8809ce1c732b531f47fa4580e8871e04a03589bdb38ffd2272bb"
+    },
+    "go-check-script": {
+      "path": "agent-harness/scripts/check-go.py",
+      "sha256": "905e51beca0c333949cefc9ef17da0dc002f5af1572f5b0d794a3777f9e98925"
+    }
+  }
+}

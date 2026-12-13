@@ -1,3 +1,6 @@
+/**
+ * 定义 Product Gallery 的业务数据和公开 JSON 字段。
+ */
 package models
 
 import "time"
@@ -9,7 +12,7 @@ type Admin struct {
 	ID        string    `json:"id" gorm:"primaryKey;size:64"`
 	Role      string    `json:"role" gorm:"size:32;index"`
 	Username  string    `json:"username" gorm:"uniqueIndex;size:120"`
-	Password  string    `json:"password,omitempty" gorm:"size:255"`
+	Password  string    `json:"-" gorm:"size:255"`
 	Status    string    `json:"status" gorm:"size:32;index"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -20,7 +23,7 @@ type Admin struct {
 type User struct {
 	ID          string     `json:"id" gorm:"primaryKey;size:64"`
 	Phone       string     `json:"phone" gorm:"uniqueIndex;size:32"`
-	Password    string     `json:"password,omitempty" gorm:"size:255"`
+	Password    string     `json:"-" gorm:"size:255"`
 	AvatarURL   string     `json:"avatar_url" gorm:"size:500"`
 	Status      string     `json:"status" gorm:"size:32;index"`
 	CreatedAt   time.Time  `json:"created_at"`
@@ -43,7 +46,7 @@ type Product struct {
 	ID           string     `json:"id" gorm:"primaryKey;size:64"`
 	Title        string     `json:"title" gorm:"size:255;index"`
 	Summary      string     `json:"summary" gorm:"type:text"`
-	Price        *float64   `json:"price"`
+	Price        *Money     `json:"price" gorm:"type:decimal(12,2)"`
 	CoverURL     string     `json:"cover_url" gorm:"size:500"`
 	DetailMD     string     `json:"detail_md" gorm:"type:longtext"`
 	OwnerAdminID string     `json:"owner_admin_id" gorm:"size:64;index"`
@@ -65,6 +68,12 @@ type ChatBinding struct {
 	UserID                 string    `json:"user_id" gorm:"size:64;index"`
 	ReceiverAdminID        string    `json:"receiver_admin_id" gorm:"size:64;index"`
 	FlowTalkConversationID string    `json:"flow_talk_conversation_id" gorm:"uniqueIndex;size:120"`
+	UseVisitorActor        bool      `json:"-"`
+	FlowTalkGroup          bool      `json:"-"`
+	UnreadCount            int       `json:"unread_count" gorm:"not null;default:0"`
+	LastMessageID          int64     `json:"last_message_id" gorm:"not null;default:0"`
+	LastMessagePreview     string    `json:"last_message_preview" gorm:"size:320"`
+	LastReadMessageID      int64     `json:"last_read_message_id" gorm:"not null;default:0"`
 	Status                 string    `json:"status" gorm:"size:32;index"`
 	CreatedAt              time.Time `json:"created_at"`
 	UpdatedAt              time.Time `json:"updated_at"`

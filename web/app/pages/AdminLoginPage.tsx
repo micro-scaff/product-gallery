@@ -1,88 +1,114 @@
+/**
+ * 管理员登录表单和已有会话核验。
+ */
 "use client";
 
-import { App, Button, Form, Input, Typography } from "antd";
-import { LoginOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, AppstoreOutlined, LoginOutlined } from "@ant-design/icons";
+import { Alert, Button, Form, Input } from "antd";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authApi } from "../api";
-import {
-  getStoredAdminAuth,
-  saveStoredAdminAuth,
-} from "../request/session";
+import { RequestError } from "../request";
+import { clearStoredAdminAuth, getStoredAdminAuth, saveStoredAdminAuth } from "../request/session";
+import "../components/admin-workspace.css";
 
-type LoginForm = {
-  username: string;
-  password: string;
-};
+type LoginForm = { username: string; password: string };
 
-// AdminLoginPage stores the local Product Gallery session and then routes users
-// to the default module available to their role.
+/**
+ * 渲染管理登录入口并在验证后进入商品管理。
+ * @returns 登录页面。
+ */
 export default function AdminLoginPage() {
-  const { message } = App.useApp();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    // If a valid session already exists in localStorage, skip the login form.
-    const auth = getStoredAdminAuth();
-    if (auth) {
-      router.replace(defaultAdminPath(auth.session.role));
+    if (getStoredAdminAuth()) {
+      void authApi
+        .adminMe()
+        .then(() => router.replace("/admin/products"))
+        .catch((failure: unknown) => {
+          if (failure instanceof RequestError && failure.status === 401) {
+            clearStoredAdminAuth();
+          }
+        });
     }
   }, [router]);
 
-  // login persists both session and admin profile for nav/guard usage.
+  /**
+   * 保存成功核验的管理会话，再前往商品管理。
+   * @param values 用户提交的管理账号与密码。
+   * @returns 登录尝试结束时兑现。
+   */
   async function login(values: LoginForm) {
     setLoading(true);
+    setError("");
     try {
-      const auth = await authApi.adminLogin(values);
+      const auth = await authApi.adminLogin({ ...values, username: values.username.trim() });
       saveStoredAdminAuth(auth);
-      message.success("登录成功");
-      router.replace(defaultAdminPath(auth.session.role));
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : "登录失败");
+      router.replace("/admin/products");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "登录失败，请重试。");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="login-page">
+    <main className="login-page admin-sign-in">
+      <Link
+        className="admin-footer-link admin-login-back"
+        href="/products">
+        <ArrowLeftOutlined aria-hidden="true" /> 返回展厅
+      </Link>
       <section className="login-panel">
-        <Typography.Text className="eyebrow">Admin</Typography.Text>
-        <Typography.Title level={1}>管理端登录</Typography.Title>
-        <Typography.Paragraph>
-          未登录时不展示后台模块；登录后按管理员角色展示可用入口。
-        </Typography.Paragraph>
+        <span
+          className="admin-sidebar-mark"
+          aria-hidden="true">
+          <AppstoreOutlined />
+        </span>
+        <h1>登录管理后台</h1>
         <Form<LoginForm>
           layout="vertical"
-          initialValues={{ username: "admin", password: "product-gallery" }}
-          onFinish={login}
-        >
-          <Form.Item name="username" label="账号" rules={[{ required: true }]}>
-            <Input placeholder="管理员账号" />
+          onFinish={login}>
+          {error && (
+            <Alert
+              className="admin-login-error"
+              type="error"
+              showIcon
+              title={error}
+            />
+          )}
+          <Form.Item
+            name="username"
+            label="账号"
+            rules={[{ required: true, whitespace: true, message: "请输入管理员账号" }]}>
+            <Input
+              placeholder="输入管理员账号"
+              autoComplete="username"
+            />
           </Form.Item>
-          <Form.Item name="password" label="明文密码" rules={[{ required: true }]}>
-            <Input.Password placeholder="管理员密码" />
+          <Form.Item
+            name="password"
+            label="密码"
+            rules={[{ required: true, message: "请输入密码" }]}>
+            <Input.Password
+              placeholder="输入密码"
+              autoComplete="current-password"
+            />
           </Form.Item>
           <Button
             block
             type="primary"
             htmlType="submit"
             icon={<LoginOutlined />}
-            loading={loading}
-          >
-            登录管理端
+            loading={loading}>
+            登录
           </Button>
         </Form>
       </section>
     </main>
   );
-}
-
-// defaultAdminPath keeps post-login routing deterministic for every role.
-function defaultAdminPath(role: string) {
-  if (role === "super_admin" || role === "admin") {
-    return "/admin/products";
-  }
-  return "/products";
 }

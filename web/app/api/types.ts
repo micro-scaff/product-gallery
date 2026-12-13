@@ -17,6 +17,7 @@ export type Product = {
   owner_admin_id?: string;
   status: "draft" | "published" | "offline" | "deleted";
   chat_policy: "inherit" | "enabled" | "disabled";
+  chat_available?: boolean;
   updated_at?: string;
 };
 

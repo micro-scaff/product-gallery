@@ -1,25 +1,21 @@
-import { Typography } from "antd";
+/**
+ * 管理模块统一标题、说明和操作区。
+ */
 import type { ReactNode } from "react";
 
-// WorkspaceHeader gives every admin workspace the same title/description/action
-// structure without repeating layout markup in each page.
-export function WorkspaceHeader({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description: string;
-  action: ReactNode;
-}) {
+/**
+ * 渲染管理页面的主标题和当前任务入口。
+ * @param props 标题、可选模块说明和操作控件。
+ * @returns 当前页面的标题区域。
+ */
+export function WorkspaceHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <section className="workspace-header">
+    <header className="workspace-header admin-page-heading">
       <div>
-        <Typography.Text className="eyebrow">Workspace</Typography.Text>
-        <Typography.Title level={2}>{title}</Typography.Title>
-        <Typography.Paragraph>{description}</Typography.Paragraph>
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
       </div>
-      {action}
-    </section>
+      {action && <div className="admin-page-actions">{action}</div>}
+    </header>
   );
 }

@@ -19,7 +19,7 @@
 ### 1.2 前端
 
 - 前端使用 Next.js + Ant Design 实现。
-- UI 风格使用 `$frontend-skill`：管理后台采用克制的工作台风格，信息密度清晰，少装饰、少卡片；C 端商品展示需要有明确的商品视觉主轴。
+- [UI/UX Pro Max 界面规范](design-system/product-gallery/MASTER.md) 指导管理后台和 C 端展厅的视觉层级。
 - 前端尽量承担页面状态、表单校验、权限入口显示、筛选排序、上传前校验和交互反馈，减少后端复杂度。
 
 前端视觉基线：
@@ -36,11 +36,10 @@
 host = 127.0.0.1
 port = 3306
 username = root
-password = admin
-database = product_gallery
+database = product-gallery
 ```
 
-后端默认读取以上本地连接信息，后续如需要部署环境再改为配置文件或环境变量。
+后端默认读取 `server/conf/app.ini`。MySQL 密码使用进程环境变量 `PRODUCT_GALLERY_DB_PASSWORD`，环境变量可覆盖本地连接信息。
 
 ## 2. 实施约定
 
@@ -302,7 +301,7 @@ server/
 ## 7. 实施顺序
 
 1. 后端按 Gin MVC 建立 `main.go`、`routers`、`controllers`、`models`、`services`、`middlewares`、`utils` 目录，并连接本地 MySQL。
-2. 前端引入 Ant Design，建立管理后台和 C 端基础布局，按 `$frontend-skill` 确定克制、清晰的产品 UI 基线。
+2. 前端引入 Ant Design，按 [界面规范](design-system/product-gallery/MASTER.md) 建立管理后台和 C 端布局。
 3. 落地 `admins`、`users`、`visitor_devices`、`products`、`system_settings`、`audit_logs` 基础表。
 4. 完成管理后台登录、普通管理员管理、C 端用户管理；后端做必要基础校验，前端承担主要权限入口控制。
 5. 完成商品管理、Markdown 编辑、上架/下架、软删除和 C 端商品展示。
